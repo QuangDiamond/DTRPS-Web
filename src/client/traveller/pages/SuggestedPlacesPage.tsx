@@ -143,10 +143,11 @@ function PlaceCard({
   const isRose = tone === 'rose';
 
   return (
+    /* Hiệu ứng thẻ nổi nhẹ (lift) + đổ bóng mượt khi rê chuột */
     <div
       id={isRose ? undefined : `suggestion-${place.placeId}`}
       onMouseEnter={onHover}
-      className={`relative flex min-w-0 flex-col overflow-hidden rounded-[18px] border bg-white shadow-[0_3px_9px_rgba(8,47,73,0.07)] transition-shadow hover:shadow-md ${
+      className={`group relative flex min-w-0 flex-col overflow-hidden rounded-[18px] border bg-white shadow-[0_3px_9px_rgba(8,47,73,0.07)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
         isRose
           ? active
             ? 'border-[#E11D48] ring-1 ring-[#FDA4AF]'
@@ -170,7 +171,7 @@ function PlaceCard({
               src={place.imageUrl}
               alt={place.name}
               loading="lazy"
-              className="h-full w-full object-cover"
+              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
           ) : (
             <div className="flex h-full items-center justify-center bg-[#E4F6F8]">
@@ -276,12 +277,13 @@ function PlaceCard({
       )}
 
       <div className="mt-auto px-3 pb-3 pt-1">
+        {/* Hiệu ứng nhún nhẹ (active:scale-95) khi bấm chọn địa điểm */}
         <button
           type="button"
           disabled={busy}
           onClick={onToggle}
           aria-pressed={selected}
-          className={`flex h-10 w-full items-center justify-center gap-1.5 rounded-xl text-[11px] font-extrabold transition-colors disabled:cursor-wait disabled:opacity-60 ${
+          className={`flex h-10 w-full items-center justify-center gap-1.5 rounded-xl text-[11px] font-extrabold transition-all active:scale-95 disabled:cursor-wait disabled:opacity-60 ${
             isRose
               ? selected
                 ? 'bg-[#FFE4E6] text-[#BE123C] hover:bg-[#FECDD3]'
@@ -320,7 +322,8 @@ function PartnerCard({
   onToggle: () => void;
 }) {
   return (
-    <div className="flex min-w-0 flex-col rounded-2xl border border-[#DBEAFE] bg-white p-2.5 shadow-[0_3px_9px_rgba(30,64,175,0.07)]">
+    /* Hiệu ứng thẻ Đối tác nổi nhẹ + zoom ảnh khi rê chuột */
+    <div className="group flex min-w-0 flex-col rounded-2xl border border-[#DBEAFE] bg-white p-2.5 shadow-[0_3px_9px_rgba(30,64,175,0.07)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
       <Link
         to={`${suggestionPath(String(place.placeId))}?planId=${planId}`}
         onClick={onNavigateDetail}
@@ -333,7 +336,7 @@ function PartnerCard({
               src={place.coverUrl}
               alt={place.name}
               loading="lazy"
-              className="h-full w-full object-cover"
+              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
           ) : (
             <div className="flex h-full items-center justify-center">
@@ -376,7 +379,7 @@ function PartnerCard({
         disabled={busy}
         onClick={onToggle}
         aria-pressed={selected}
-        className={`mt-2 flex h-9 items-center justify-center gap-1.5 rounded-xl px-3 text-[11px] font-extrabold transition-colors disabled:cursor-wait disabled:opacity-60 ${
+        className={`mt-2 flex h-9 items-center justify-center gap-1.5 rounded-xl px-3 text-[11px] font-extrabold transition-all active:scale-95 disabled:cursor-wait disabled:opacity-60 ${
           selected
             ? 'bg-[#DBEAFE] text-[#1E40AF] hover:bg-[#BFDBFE]'
             : 'bg-[#1D4ED8] text-white hover:bg-[#1E40AF]'
@@ -408,9 +411,10 @@ function FavoriteCompactCard({
   onToggle: () => void;
 }) {
   return (
+    /* Hiệu ứng thẻ Yêu thích nổi nhẹ + zoom ảnh khi rê chuột */
     <div
       onMouseEnter={onHover}
-      className="flex min-w-0 flex-col rounded-2xl border border-[#FECDD3] bg-white p-2.5 shadow-[0_3px_9px_rgba(190,18,60,0.08)]"
+      className="group flex min-w-0 flex-col rounded-2xl border border-[#FECDD3] bg-white p-2.5 shadow-[0_3px_9px_rgba(190,18,60,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
     >
       <Link
         to={`${suggestionPath(String(place.placeId))}?planId=${planId}`}
@@ -424,7 +428,7 @@ function FavoriteCompactCard({
               src={place.imageUrl}
               alt={place.name}
               loading="lazy"
-              className="h-full w-full object-cover"
+              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
           ) : (
             <div className="flex h-full items-center justify-center">
@@ -468,7 +472,7 @@ function FavoriteCompactCard({
         disabled={busy}
         onClick={onToggle}
         aria-pressed={selected}
-        className={`mt-2 flex h-9 items-center justify-center gap-1.5 rounded-xl px-3 text-[11px] font-extrabold transition-colors disabled:cursor-wait disabled:opacity-60 ${
+        className={`mt-2 flex h-9 items-center justify-center gap-1.5 rounded-xl px-3 text-[11px] font-extrabold transition-all active:scale-95 disabled:cursor-wait disabled:opacity-60 ${
           selected
             ? 'bg-[#FFE4E6] text-[#BE123C] hover:bg-[#FECDD3]'
             : 'bg-[#E11D48] text-white hover:bg-[#BE123C]'
@@ -545,6 +549,19 @@ export default function SuggestedPlacesPage() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   const [retryCount, setRetryCount] = useState(0);
+  // Hiệu ứng giỏ "Đã chọn" nảy bật (pop) mỗi khi người dùng thêm địa điểm mới vào kế hoạch
+  const [basketPop, setBasketPop] = useState(false);
+  const prevSelectedCountRef = useRef(selectedIds.size);
+
+  useEffect(() => {
+    if (selectedIds.size > prevSelectedCountRef.current) {
+      setBasketPop(true);
+      const timer = window.setTimeout(() => setBasketPop(false), 260);
+      prevSelectedCountRef.current = selectedIds.size;
+      return () => window.clearTimeout(timer);
+    }
+    prevSelectedCountRef.current = selectedIds.size;
+  }, [selectedIds.size]);
 
   // ==========================================
   // LẤY KẾ HOẠCH, ĐỊA ĐIỂM VÀ GIỎ TỪ BACKEND (HOẶC CACHE)
@@ -888,7 +905,9 @@ export default function SuggestedPlacesPage() {
         actions={
           <Link
             to={validPlanId ? selectedUrl : CLIENT_ROUTES.TRIP_PLAN}
-            className="flex items-center gap-1 rounded-full bg-white px-3 py-2 text-[12px] font-bold text-[#0E7490]"
+            className={`flex items-center gap-1 rounded-full bg-white px-3 py-2 text-[12px] font-bold text-[#0E7490] transition-all duration-200 ${
+              basketPop ? 'scale-110 ring-2 ring-[#67E8F9] shadow-md' : 'scale-100'
+            }`}
           >
             <Icon name="shopping_basket" className="text-[18px]" />
             <span className="hidden sm:inline">Đã chọn</span>({selectedIds.size})

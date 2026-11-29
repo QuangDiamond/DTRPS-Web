@@ -3243,7 +3243,7 @@
       "descriptionPlaceholder": "Giới thiệu ngắn về địa điểm, điểm nổi bật…",
       "province": "Tỉnh / Thành phố",
       "address": "Địa chỉ",
-      "addressPlaceholder": "12 Trần Phú, phường Hải Châu",
+      "addressPlaceholder": "Tự điền khi chọn trên bản đồ hoặc nhập tay",
       "latitude": "Vĩ độ (latitude)",
       "longitude": "Kinh độ (longitude)",
       "coordinateHint": "Tự điền khi chọn trên bản đồ; có thể dán cả cặp \"vĩ độ, kinh độ\"",
@@ -3321,7 +3321,7 @@
     },
     "map": {
       "title": "Vị trí trên bản đồ",
-      "searchPlaceholder": "Tìm địa chỉ, ví dụ: 12 Trần Phú, Hội An",
+      "searchPlaceholder": "Nhập tên địa điểm hoặc địa chỉ cần tìm...",
       "search": "Tìm",
       "searching": "Đang tìm…",
       "myLocation": "Vị trí của tôi",

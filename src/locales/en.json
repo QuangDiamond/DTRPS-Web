@@ -3316,7 +3316,7 @@
       "descriptionPlaceholder": "A short introduction, highlights…",
       "province": "Province / City",
       "address": "Address",
-      "addressPlaceholder": "12 Tran Phu, Hai Chau ward",
+      "addressPlaceholder": "Auto-filled when picked on the map or enter manually",
       "latitude": "Latitude",
       "longitude": "Longitude",
       "coordinateHint": "Filled in when you pick on the map; you can paste a \"lat, lng\" pair",
@@ -3394,7 +3394,7 @@
     },
     "map": {
       "title": "Location on the map",
-      "searchPlaceholder": "Search an address, e.g. 12 Tran Phu, Hoi An",
+      "searchPlaceholder": "Enter a place name or address to search...",
       "search": "Search",
       "searching": "Searching…",
       "myLocation": "My location",

@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import LocationPicker from '@/components/common/LocationPicker';
+import { matchProvinceCodeFromAddress } from '@/utils/matchProvinceFromAddress';
 import TypePicker from '@/components/common/TypePicker';
 import { checkTypes } from '@/components/common/typePickerUtils';
 import { businessListingApi } from '@/client/api/businessListingApi';
@@ -305,7 +306,20 @@ export default function ListingForm({
               longitude={parseNumber(values.longitude)}
               address={values.address}
               search={mapsApi}
-              onAddress={update('address')}
+              onAddress={(address) => {
+                // Tự điền Địa chỉ và khớp luôn Tỉnh / Thành phố từ chuỗi địa chỉ Goong
+                const matchedProvince = matchProvinceCodeFromAddress(address, provinces);
+                setValues((current) => ({
+                  ...current,
+                  address,
+                  provinceCode: matchedProvince ?? current.provinceCode,
+                }));
+                setErrors((current) => ({
+                  ...current,
+                  address: undefined,
+                  provinceCode: matchedProvince ? undefined : current.provinceCode,
+                }));
+              }}
               onChange={(latitude, longitude) => {
                 setValues((current) => ({
                   ...current,
@@ -331,7 +345,7 @@ export default function ListingForm({
               <Field
                 label="Địa chỉ"
                 icon="location_on"
-                placeholder="12 Trần Phú, phường Hội An"
+                placeholder="Tự điền khi chọn trên bản đồ hoặc nhập tay"
                 value={values.address}
                 onChange={update('address')}
                 error={errors.address}

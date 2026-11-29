@@ -5,6 +5,7 @@ import { Button, ErrorState, Icon, PageHeader, PageLoader } from '@/components/c
 import TypePicker from '@/components/common/TypePicker';
 import { checkTypes } from '@/components/common/typePickerUtils';
 import LocationPicker, { type LocationPickerLabels } from '@/components/common/LocationPicker';
+import { matchProvinceCodeFromAddress } from '@/utils/matchProvinceFromAddress';
 import { ADMIN_ROOT_CRUMB } from '@/constants/navigation';
 import { placeDetailPath } from '@/constants/routes';
 import { useToast } from '@/hooks/useToast';
@@ -411,7 +412,20 @@ export default function PlaceEditorPage() {
               address={values.address}
               labels={mapLabels}
               search={mapService}
-              onAddress={(address) => update('address')(address)}
+              onAddress={(address) => {
+                // Tự điền Địa chỉ và khớp luôn Tỉnh / Thành phố từ chuỗi địa chỉ Goong
+                const matchedProvince = matchProvinceCodeFromAddress(address, refs.provinces);
+                setValues((current) => ({
+                  ...current,
+                  address,
+                  provinceCode: matchedProvince ?? current.provinceCode,
+                }));
+                setErrors((current) => ({
+                  ...current,
+                  address: undefined,
+                  provinceCode: matchedProvince ? undefined : current.provinceCode,
+                }));
+              }}
               onChange={(latitude, longitude) => {
                 setValues((current) => ({
                   ...current,

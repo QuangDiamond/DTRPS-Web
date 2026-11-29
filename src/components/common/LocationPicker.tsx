@@ -31,7 +31,7 @@ export interface LocationPickerLabels {
 
 const DEFAULT_LABELS: LocationPickerLabels = {
   title: 'Vị trí trên bản đồ',
-  searchPlaceholder: 'Tìm địa chỉ, ví dụ: 12 Trần Phú, Hội An',
+  searchPlaceholder: 'Nhập tên địa điểm hoặc địa chỉ cần tìm...',
   search: 'Tìm',
   searching: 'Đang tìm…',
   myLocation: 'Vị trí của tôi',

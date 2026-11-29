@@ -735,7 +735,7 @@ export default function PlaceDirectionsMap({
                     }`}
                   >
                     <Icon name="alt_route" className="text-[15px]" />
-                    Đổi tuyến ({allMainRoutes.length})
+                    {`Đổi tuyến (${allMainRoutes.length})`}
                   </button>
                 )}
                 {navigating && (

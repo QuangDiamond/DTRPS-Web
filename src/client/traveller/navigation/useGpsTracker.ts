@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import {
-  bearingBetween,
-  distanceBetween,
-  isLikelyInVietnam,
-  type Coordinate,
-} from './geo';
+import { bearingBetween, distanceBetween, isLikelyInVietnam, type Coordinate } from './geo';
 
 /**
  * Theo dõi GPS của trình duyệt và lọc bớt vị trí xấu trước khi dùng để dẫn đường.
@@ -114,7 +109,12 @@ export function useGpsTracker(enabled: boolean): GpsTracker {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      setRawFix(null);
+      setRejected(null);
+      setMessage('Chưa bật định vị');
+      return;
+    }
 
     if (!('geolocation' in navigator)) {
       setMessage('Trình duyệt không hỗ trợ định vị GPS.');
@@ -184,12 +184,8 @@ export function useGpsTracker(enabled: boolean): GpsTracker {
       const sample: Sample = {
         coordinate: [latitude, longitude],
         accuracy: Number.isFinite(accuracy) ? accuracy : 10_000,
-        heading:
-          typeof heading === 'number' && Number.isFinite(heading)
-            ? heading
-            : null,
-        speed:
-          typeof speed === 'number' && Number.isFinite(speed) ? speed : null,
+        heading: typeof heading === 'number' && Number.isFinite(heading) ? heading : null,
+        speed: typeof speed === 'number' && Number.isFinite(speed) ? speed : null,
         timestamp: position.timestamp || Date.now(),
       };
 
@@ -228,18 +224,11 @@ export function useGpsTracker(enabled: boolean): GpsTracker {
       // 3. Nhảy xa bất thường so với vị trí trước đó.
       if (last) {
         const distance = distanceBetween(last.coordinate, sample.coordinate);
-        const seconds = Math.max(
-          1,
-          (sample.timestamp - last.timestamp) / 1000,
-        );
+        const seconds = Math.max(1, (sample.timestamp - last.timestamp) / 1000);
 
-        if (
-          distance > JUMP_DISTANCE_METERS &&
-          distance / seconds > JUMP_SPEED_MPS
-        ) {
+        if (distance > JUMP_DISTANCE_METERS && distance / seconds > JUMP_SPEED_MPS) {
           jumpCandidates = [...jumpCandidates, sample].filter(
-            (candidate) =>
-              distanceBetween(candidate.coordinate, sample.coordinate) < 200,
+            (candidate) => distanceBetween(candidate.coordinate, sample.coordinate) < 200,
           );
 
           if (jumpCandidates.length < JUMP_CONFIRMATIONS) {
@@ -296,9 +285,7 @@ export function useGpsTracker(enabled: boolean): GpsTracker {
 
   return {
     fix,
-    message: manualFix
-      ? 'Đang dùng vị trí bạn chọn trên bản đồ'
-      : message,
+    message: manualFix ? 'Đang dùng vị trí bạn chọn trên bản đồ' : message,
     suspicious: !manualFix && rejected !== null,
     rejected: manualFix ? null : rejected,
     manual: manualFix !== null,

@@ -4,6 +4,7 @@ import LiveToastStack from '@/components/common/LiveToastStack';
 import { currentAccessToken } from '@/client/api/http';
 import { notificationApi } from '@/client/api/notificationApi';
 import { PartnerProfileContext } from '@/client/partner/partnerProfileContext';
+import { shouldAlertForType, useClientSettings } from '@/client/traveller/clientSettings';
 import { API_URL } from '@/services/config';
 import { useLiveEvents, useNotificationCenter } from '@/utils/useNotificationCenter';
 import { ClientLiveContext } from './clientLiveContext';
@@ -21,6 +22,7 @@ export default function ClientLiveProvider({
 }) {
   const navigate = useNavigate();
   const partnerProfile = useContext(PartnerProfileContext);
+  const settings = useClientSettings();
   const api = useMemo(
     () => ({
       streamUrl: `${API_URL}/notifications/stream`,
@@ -36,11 +38,17 @@ export default function ClientLiveProvider({
   // Hồ sơ đối tác được duyệt / từ chối / khoá → tải lại hồ sơ (kèm lấy quyền đối tác mới)
   useLiveEvents(center.subscribe, ['PARTNER_'], () => partnerProfile?.reload());
 
+  // Lọc toast nổi theo cài đặt thông báo của người dùng (đồng bộ với Mobile)
+  const visibleToasts = useMemo(
+    () => center.toasts.filter((toast) => shouldAlertForType(toast.event.type, settings)),
+    [center.toasts, settings],
+  );
+
   return (
     <ClientLiveContext.Provider value={center}>
       {children}
       <LiveToastStack
-        toasts={center.toasts}
+        toasts={visibleToasts}
         onClose={center.dismissToast}
         onOpen={(toast) => {
           center.dismissToast(toast.key);

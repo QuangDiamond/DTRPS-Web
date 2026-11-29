@@ -96,7 +96,10 @@ function PlanMenu({
   onDelete: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const nextStatuses = plan.allowedNextStatuses ?? [];
+  // Bản nháp không hiện nút "Chốt kế hoạch" (tránh chốt kế hoạch trống chưa chọn điểm/chưa xếp lịch)
+  const nextStatuses = (plan.allowedNextStatuses ?? []).filter(
+    (status) => !(plan.status === 'DRAFT' && status === 'PLANNED'),
+  );
   const editable = canEditPlan(plan);
   const deletable = canDeletePlan(plan);
 

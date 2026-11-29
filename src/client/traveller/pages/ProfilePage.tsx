@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '@/components/common';
+import { tripFlowApi } from '@/client/api/tripFlowApi';
 import type { RoleName } from '@/client/api/types';
 import { ACCEPTED_IMAGE_TYPES } from '@/client/api/uploadApi';
 import { useClientAuth } from '@/client/auth/clientAuthContext';
@@ -98,20 +99,46 @@ function SectionTitle({ children }: { children: string }) {
   return <h2 className="mt-6 mb-2 px-1 text-[12px] font-extrabold text-[#0E7490]">{children}</h2>;
 }
 
-/** Hồ sơ du khách — theo ProfileScreen của mobile; thông tin tài khoản lấy từ phiên đăng nhập */
+/** Hồ sơ du khách — đồng bộ gọn gàng theo ProfileScreen của mobile */
 export default function ProfilePage() {
   const { user, logout, hasRole } = useClientAuth();
-  const { trips, favorites } = useTraveller();
+  const { favorites } = useTraveller();
   const navigate = useNavigate();
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [notice, showNotice] = useNotice();
+  const [tripCount, setTripCount] = useState<number | null>(null);
+  const [upcomingCount, setUpcomingCount] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
   const avatar = useAvatarUpload(() => showNotice('Đã cập nhật ảnh đại diện'));
-  if (!user) return null;
 
-  const upcoming = trips.filter((trip) => trip.status === 'upcoming' || trip.status === 'planned');
-  const comingSoon = (title: string) => () =>
-    showNotice(`${title}: chức năng đang được phát triển.`);
+  // Lấy số lượng chuyến đi thật từ API giống ProfileScreen của Mobile
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    tripFlowApi
+      .plans()
+      .then((plans) => {
+        if (!active) return;
+        setTripCount(plans.length);
+        setUpcomingCount(
+          plans.filter(
+            (plan) =>
+              (plan.status === 'PLANNED' ||
+                plan.status === 'IN_PROGRESS' ||
+                plan.status === 'DRAFT') &&
+              plan.endDate >= today,
+          ).length,
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  if (!user) return null;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -161,7 +188,7 @@ export default function ProfilePage() {
 
       <div className="mt-4 grid grid-cols-2 gap-2 rounded-[20px] bg-white px-3 py-4">
         {[
-          { value: trips.length, label: 'Chuyến đi' },
+          { value: tripCount ?? '–', label: 'Chuyến đi' },
           { value: favorites.length, label: 'Điểm đã lưu' },
         ].map((item) => (
           <div
@@ -185,8 +212,8 @@ export default function ProfilePage() {
         <MenuItem
           icon="luggage"
           title="Chuyến đi của tôi"
-          subtitle="Quản lý lịch trình & vé máy bay"
-          badge={upcoming.length > 0 ? `${upcoming.length} sắp tới` : undefined}
+          subtitle="Quản lý kế hoạch & lịch trình"
+          badge={upcomingCount > 0 ? `${upcomingCount} sắp tới` : undefined}
           badgeTone="mint"
           to={CLIENT_ROUTES.TRIPS}
         />
@@ -203,12 +230,6 @@ export default function ProfilePage() {
           subtitle="Trải nghiệm, ngân sách, phong cách"
           to={CLIENT_ROUTES.PREFERENCES}
         />
-        <MenuItem
-          icon="notifications_active"
-          title="Thông báo"
-          subtitle="Cập nhật thời tiết & gợi ý hành trình"
-          onClick={comingSoon('Thông báo')}
-        />
       </div>
 
       <SectionTitle>CÀI ĐẶT & TIỆN ÍCH</SectionTitle>
@@ -222,14 +243,8 @@ export default function ProfilePage() {
         <MenuItem
           icon="settings"
           title="Cài đặt ứng dụng"
-          subtitle="Ngôn ngữ, giao diện, thông báo"
+          subtitle="Ngôn ngữ, thông báo, định vị"
           to={CLIENT_ROUTES.PROFILE_SETTINGS}
-        />
-        <MenuItem
-          icon="storefront"
-          title="Khu vực đối tác"
-          subtitle="Đăng ký và quản lý địa điểm kinh doanh"
-          to={CLIENT_ROUTES.PARTNER}
         />
         {hasRole('ADMIN') && (
           <MenuItem
@@ -239,14 +254,6 @@ export default function ProfilePage() {
             onClick={() => window.location.assign('/admin/dashboard')}
           />
         )}
-        <MenuItem
-          icon="support_agent"
-          title="Trợ giúp & Hỗ trợ"
-          subtitle="Tổng đài cứu hộ du lịch 24/7 & FAQ"
-          badge="● 24/7"
-          badgeTone="plain"
-          onClick={comingSoon('Trợ giúp & Hỗ trợ')}
-        />
       </div>
 
       <div className="mt-5 overflow-hidden rounded-[20px] bg-white">
@@ -260,7 +267,7 @@ export default function ProfilePage() {
       </div>
 
       <div className="pt-5 pb-4 text-center">
-        <p className="text-[11px] font-semibold text-[#728493]">Smart Travel Vietnam AI • Web</p>
+        <p className="text-[11px] font-semibold text-[#728493]">SmartTravel • Web</p>
         <p className="text-[10px] text-[#5FABB4]">Khám phá Việt Nam theo cách thông minh nhất ✨</p>
       </div>
 

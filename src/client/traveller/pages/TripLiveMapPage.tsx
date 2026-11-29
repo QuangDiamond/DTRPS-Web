@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { Icon } from '@/components/common';
 import { distanceMeters } from '@/components/common/mapTypes';
 import { errorMessage } from '@/client/api/http';
 import { mapsApi, type NearbyPlace } from '@/client/api/mapsApi';
+import { updateClientSetting, useClientSettings } from '@/client/traveller/clientSettings';
 
 import {
   tripFlowApi,
@@ -174,6 +175,9 @@ export default function TripLiveMapPage() {
 
   // Chế độ dẫn đường: camera bám theo vị trí, xoay theo hướng đi.
   const [following, setFollowing] = useState(false);
+
+  // Chặng đang bấm xem trước vị trí trên bản đồ (chỉ soi vị trí, không đổi chặng hiện tại).
+  const [previewStopId, setPreviewStopId] = useState<number | null>(null);
 
   // Toàn màn hình kiểu Google Maps sau khi bấm "Bắt đầu dẫn đường".
   const [navMode, setNavMode] = useState(false);
@@ -349,8 +353,11 @@ export default function TripLiveMapPage() {
   // THEO DÕI GPS HIỆN TẠI
   // ====================================================
 
+  // Đọc cài đặt Dịch vụ định vị GPS từ Cài đặt ứng dụng (nối thật giữa SettingsPage và Live Map).
+  const appSettings = useClientSettings();
+
   // Hook đã lọc vị trí sai số lớn, vị trí nhảy bất thường và vị trí ngoài Việt Nam.
-  const tracker = useGpsTracker(dayStatus === 'IN_PROGRESS');
+  const tracker = useGpsTracker(dayStatus === 'IN_PROGRESS' && appSettings.locationEnabled);
 
   const fix = tracker.fix;
 
@@ -359,13 +366,28 @@ export default function TripLiveMapPage() {
 
   const myLocation: Coordinate | null = fix?.coordinate ?? null;
 
-  const gpsMessage = tracker.message;
+  const gpsMessage =
+    !appSettings.locationEnabled && !tracker.manual
+      ? 'Dịch vụ định vị GPS đang tắt trong Cài đặt'
+      : tracker.message;
 
   // ====================================================
   // THỬ LẤY LẠI GPS
   // ====================================================
 
+  const enableGpsSetting = () => {
+    updateClientSetting('locationEnabled', true);
+    setPicking(false);
+    lastRouteRequest.current = null;
+    showNotice('Đã bật dịch vụ định vị GPS. Đang lấy vị trí...');
+  };
+
   const retryGps = () => {
+    if (!appSettings.locationEnabled) {
+      showNotice('Dịch vụ định vị GPS đang tắt trong Cài đặt. Hãy bật lại để lấy vị trí.');
+      return;
+    }
+
     setPicking(false);
 
     // Có vị trí mới thì tính lại đường ngay.
@@ -875,17 +897,24 @@ export default function TripLiveMapPage() {
     void fetchDetourRoute(origin, station, vehicle, true);
   };
 
-  /** Bỏ rẽ tạm: quay lại dẫn đường tới điểm dừng hiện tại và mở lại tự tính tuyến (next-route). */
+  /** Bỏ rẽ tạm: quay lại dẫn đường tới điểm dừng hiện tại, tự căn lại toàn tuyến và mở lại tự tính tuyến (next-route). */
   const returnToMainRoute = () => {
     setDetourStop(null);
     setDetourRoute(null);
     setShowGasPanel(false);
     setGasStations([]);
+    setPreviewStopId(null);
     lastSpokenRef.current = null;
     lastRouteRequest.current = null;
+    fittedItemRef.current = null;
     setRerouteVersion((value) => value + 1);
 
-    if (navMode) setFollowing(true);
+    if (navMode) {
+      setFollowing(true);
+    } else {
+      // Căn bản đồ vừa khít vị trí của bạn + toàn bộ tuyến chính sau khi thoát rẽ cây xăng
+      window.setTimeout(() => mapRef.current?.fitRoute(), 180);
+    }
   };
 
   const chooseAlternativeRoute = (index: number) => {
@@ -917,10 +946,11 @@ export default function TripLiveMapPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vehicle]);
 
-  // Sang điểm dừng tiếp theo (hoặc hết điểm): bỏ rẽ tạm, trả tuyến thay thế về 0 và xóa cache cây xăng.
+  // Sang điểm dừng tiếp theo (hoặc hết điểm): bỏ rẽ tạm, trả tuyến thay thế về 0, bỏ xem trước và xóa cache cây xăng.
   useEffect(() => {
     setSelectedRouteIndex(0);
     setShowRoutesPanel(false);
+    setPreviewStopId(null);
     setDetourStop(null);
     setDetourRoute(null);
     setGasStations([]);
@@ -1137,13 +1167,44 @@ export default function TripLiveMapPage() {
   };
 
   const focusMyPosition = () => {
+    // Tắt trạng thái xem trước chặng khác và bật lại bám theo vị trí GPS hiện tại.
+    setPreviewStopId(null);
+
     if (myLocation) {
-      // Bật lại chế độ bám theo; thao tác kéo bản đồ trước đó đã tắt nó.
+      // Bật lại chế độ bám theo; thao tác kéo bản đồ hoặc xem trước điểm dừng trước đó đã tắt nó.
       setFollowing(true);
 
       mapRef.current?.focus(myLocation, 16);
     } else {
       retryGps();
+    }
+  };
+
+  /**
+   * Xem trước vị trí 1 điểm dừng trong ngày trên bản đồ:
+   * tạm dừng bám GPS (following = false) để bản đồ không tự kéo ngược lại,
+   * đồng thời hiện nút "Tiếp tục bám theo" để quay về chặng hiện tại bằng 1 chạm.
+   */
+  const handlePreviewStop = (stop: (typeof stops)[number]) => {
+    if (!hasCoordinates(stop)) {
+      showNotice('Địa điểm này chưa có tọa độ trên bản đồ.');
+      return;
+    }
+
+    setFollowing(false);
+    mapRef.current?.focus([stop.latitude, stop.longitude], 15);
+
+    if (stop.itemId !== pendingStop?.itemId) {
+      setPreviewStopId(stop.itemId);
+      const status = statusOf(stop.itemId);
+      showNotice(
+        status === 'PENDING'
+          ? `Đang xem vị trí: ${stop.placeName} (đi sau chặng hiện tại)`
+          : `Đang xem vị trí: ${stop.placeName}`,
+      );
+    } else {
+      setPreviewStopId(null);
+      showNotice(`Đang xem chặng hiện tại: ${stop.placeName}`);
     }
   };
 
@@ -1256,9 +1317,9 @@ export default function TripLiveMapPage() {
           }}
         />
 
-        {/* HEADER BẢN ĐỒ */}
+        {/* HEADER BẢN ĐỒ — chừa lề phải 56px để không che cụm nút + / − / La bàn của MapLibre */}
 
-        <div className="absolute top-3 right-3 left-3 z-[400] flex items-center rounded-[19px] bg-white/95 p-2.5 shadow-md">
+        <div className="absolute top-3 right-[56px] left-3 z-[400] flex items-center rounded-[19px] bg-white/95 p-2.5 shadow-md">
           <button
             type="button"
             onClick={() => navigate(detailUrl)}
@@ -1270,13 +1331,13 @@ export default function TripLiveMapPage() {
 
           <div className="min-w-0 flex-1 px-2.5">
             <p className="text-[10px] font-extrabold text-[#0E7490]">
-              {dayStatus === 'COMPLETED'
-                ? 'ĐÃ HOÀN THÀNH'
-                : isRunning
-                  ? 'ĐANG DI CHUYỂN'
-                  : 'CHƯA BẮT ĐẦU'}
-              {' · '}
-              NGÀY {dayNumber}
+              {`${
+                dayStatus === 'COMPLETED'
+                  ? 'ĐÃ HOÀN THÀNH'
+                  : isRunning
+                    ? 'ĐANG DI CHUYỂN'
+                    : 'CHƯA BẮT ĐẦU'
+              } · NGÀY ${dayNumber}`}
             </p>
 
             <p className="mt-0.5 truncate text-[14px] font-extrabold text-[#17344A]">
@@ -1294,10 +1355,10 @@ export default function TripLiveMapPage() {
           </button>
         </div>
 
-        {/* CHỈ DẪN RẼ / CHỌN VỊ TRÍ */}
+        {/* CHỈ DẪN RẼ / CHỌN VỊ TRÍ — đồng bộ lề phải 56px để không che cụm nút Zoom + La bàn */}
 
         {picking ? (
-          <div className="absolute left-3 right-3 top-[78px] z-[400] flex items-center gap-3 rounded-[18px] bg-[#17344A] px-3.5 py-3 text-white shadow-md">
+          <div className="absolute left-3 right-[56px] top-[78px] z-[400] flex items-center gap-3 rounded-[18px] bg-[#17344A] px-3.5 py-3 text-white shadow-md">
             <Icon name="touch_app" className="text-[28px]" />
 
             <p className="min-w-0 flex-1 text-[13px] font-bold leading-[18px]">
@@ -1315,7 +1376,7 @@ export default function TripLiveMapPage() {
         ) : (
           guidance && (
             <div
-              className={`absolute left-3 right-3 top-[78px] z-[400] flex items-center gap-3 rounded-[18px] px-3.5 py-3 text-white shadow-md ${
+              className={`absolute left-3 right-[56px] top-[78px] z-[400] flex items-center gap-3 rounded-[18px] px-3.5 py-3 text-white shadow-md ${
                 arrived ? 'bg-[#0891B2]' : 'bg-[#0E7490]'
               }`}
               aria-live="polite"
@@ -1504,7 +1565,7 @@ export default function TripLiveMapPage() {
                 }`}
               >
                 <Icon name="alt_route" className="text-[16px]" />
-                Đổi tuyến ({allMainRoutes.length})
+                {`Đổi tuyến (${allMainRoutes.length})`}
               </button>
             )}
 
@@ -1522,6 +1583,17 @@ export default function TripLiveMapPage() {
               >
                 <Icon name={voiceEnabled ? 'volume_up' : 'volume_off'} className="text-[16px]" />
                 {voiceEnabled ? 'Đang đọc' : 'Tắt tiếng'}
+              </button>
+            )}
+
+            {!navMode && previewStopId !== null && (
+              <button
+                type="button"
+                onClick={focusMyPosition}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#0F6A5B] px-3.5 py-2 text-[12px] font-extrabold text-white shadow-md transition-all hover:bg-[#0B5448] active:scale-95"
+              >
+                <Icon name="my_location" className="text-[16px]" />
+                Tiếp tục bám theo
               </button>
             )}
 
@@ -1696,11 +1768,7 @@ export default function TripLiveMapPage() {
         {pendingStop && (
           <p className="mt-2 text-[11px] text-[#75879A]">
             <Icon name="schedule" className="mr-1 inline text-[15px]" />
-
-            {travelTime(pendingStop.startTime)}
-            {' – '}
-            {travelTime(pendingStop.endTime)}
-            {' · giờ dự kiến'}
+            {`${travelTime(pendingStop.startTime)} – ${travelTime(pendingStop.endTime)} · giờ dự kiến`}
           </p>
         )}
 
@@ -1796,15 +1864,7 @@ export default function TripLiveMapPage() {
 
             {remaining ? (
               <p className="mt-2 text-[12px] font-bold text-[#14364F]">
-                {'Còn '}
-
-                {formatMeters(remaining.meters)}
-
-                {' · '}
-
-                {formatSeconds(remaining.seconds)}
-
-                {' · thời gian dự kiến'}
+                {`Còn ${formatMeters(remaining.meters)} · ${formatSeconds(remaining.seconds)} · thời gian dự kiến`}
               </p>
             ) : (
               <p className="mt-2 text-[11px] text-[#617388]">
@@ -1839,7 +1899,39 @@ export default function TripLiveMapPage() {
               </p>
             )}
 
-            {!myLocation && !tracker.suspicious && (
+            {!appSettings.locationEnabled && !tracker.manual && (
+              <div
+                role="alert"
+                className="mt-2.5 rounded-xl border border-[#FCD34D] bg-[#FFFBEB] px-3 py-2.5 text-[11px] leading-4 text-[#92400E]"
+              >
+                <p className="flex items-center gap-1.5 font-extrabold">
+                  <Icon name="location_off" className="text-[16px] text-[#D97706]" />
+                  Dịch vụ định vị GPS đang tắt
+                </p>
+                <p className="mt-1">
+                  Bạn đã tắt Dịch vụ định vị trong Cài đặt ứng dụng. Bật lại để tự động xác định vị
+                  trí và chỉ đường.
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={enableGpsSetting}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#0E7490] px-3 py-1.5 text-[11px] font-extrabold text-white transition-all hover:bg-[#0B5F77] active:scale-95"
+                  >
+                    <Icon name="my_location" className="text-[14px]" />
+                    Bật định vị GPS
+                  </button>
+                  <Link
+                    to={CLIENT_ROUTES.PROFILE_SETTINGS}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#F59E0B]/40 bg-white px-3 py-1.5 text-[11px] font-bold text-[#92400E] hover:bg-[#FEF3C7]"
+                  >
+                    Mở Cài đặt
+                  </Link>
+                </div>
+              </div>
+            )}
+
+            {!myLocation && !tracker.suspicious && appSettings.locationEnabled && (
               <p className="mt-1 text-[11px] text-[#BD4F4F]">Chưa có GPS nên chưa thể chỉ đường.</p>
             )}
 
@@ -1924,39 +2016,62 @@ export default function TripLiveMapPage() {
         {/* DANH SÁCH ĐỊA ĐIỂM CỦA NGÀY                 */}
         {/* ========================================== */}
 
-        <div className="mt-3 flex gap-2 overflow-x-auto py-2">
-          {stops.map((stop) => {
-            const status = statusOf(stop.itemId);
+        {stops.length > 0 && (
+          <div className="mt-3">
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] font-bold text-[#617388]">
+                Lộ trình trong ngày · Bấm để xem vị trí
+              </p>
 
-            return (
-              <button
-                key={stop.itemId}
-                type="button"
-                onClick={() => {
-                  if (hasCoordinates(stop)) {
-                    mapRef.current?.focus([stop.latitude, stop.longitude], 15);
-                  } else {
-                    showNotice('Địa điểm này chưa có tọa độ trên bản đồ.');
-                  }
-                }}
-                aria-current={pendingStop?.itemId === stop.itemId ? 'step' : undefined}
-                className={`shrink-0 rounded-[13px] px-3.5 py-2 text-[11px] font-extrabold ${
-                  status !== 'PENDING'
-                    ? 'bg-[#E7EBED] text-[#64747D]'
-                    : pendingStop?.itemId === stop.itemId
-                      ? 'bg-[#0E7490] text-white'
-                      : 'bg-[#EEF2F5] text-[#17344A]'
-                }`}
-              >
-                {status === 'PENDING' ? stop.itemOrder : status === 'COMPLETED' ? '✓' : '−'}
+              {previewStopId !== null && (
+                <button
+                  type="button"
+                  onClick={focusMyPosition}
+                  className="inline-flex cursor-pointer select-none items-center gap-1 rounded-full bg-[#E6F4F1] px-2.5 py-0.5 text-[11px] font-extrabold text-[#0F6A5B] transition-all hover:bg-[#D1ECE6] active:scale-95"
+                >
+                  <Icon name="my_location" className="text-[13px]" />
+                  Tiếp tục bám theo
+                </button>
+              )}
+            </div>
 
-                {' · '}
+            <div className="flex gap-2 overflow-x-auto py-1.5">
+              {stops.map((stop) => {
+                const status = statusOf(stop.itemId);
+                const isCurrent = pendingStop?.itemId === stop.itemId;
+                const isPreviewing = previewStopId === stop.itemId;
 
-                {travelTime(stop.startTime)}
-              </button>
-            );
-          })}
-        </div>
+                return (
+                  <button
+                    key={stop.itemId}
+                    type="button"
+                    title={`${stop.itemOrder}. ${stop.placeName} (${travelTime(stop.startTime)})`}
+                    onClick={() => handlePreviewStop(stop)}
+                    aria-current={isCurrent ? 'step' : undefined}
+                    aria-pressed={isPreviewing}
+                    /* Hiệu ứng bấm nhún nhẹ + chặn bôi đen chữ khi bấm nhanh */
+                    className={`inline-flex max-w-[210px] shrink-0 cursor-pointer select-none items-center gap-1 rounded-[13px] px-3 py-2 text-[11px] font-extrabold transition-all duration-150 active:scale-95 ${
+                      isCurrent
+                        ? 'bg-[#0E7490] text-white shadow-sm hover:bg-[#0B5F77]'
+                        : isPreviewing
+                          ? 'border border-[#0E7490] bg-[#E5F7F9] text-[#0E7490] ring-2 ring-[#0E7490]/20'
+                          : status !== 'PENDING'
+                            ? 'border border-transparent bg-[#E7EBED] text-[#64747D] hover:bg-[#DCE3E7]'
+                            : 'border border-[#D7E3E8] bg-white text-[#17344A] hover:border-[#0E7490]/50 hover:bg-[#F0FAFB]'
+                    }`}
+                  >
+                    <span className="shrink-0">
+                      {status === 'PENDING' ? stop.itemOrder : status === 'COMPLETED' ? '✓' : '−'}
+                      {' · '}
+                      {travelTime(stop.startTime)}
+                    </span>
+                    <span className="truncate font-semibold opacity-90">· {stop.placeName}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* ========================================== */}
         {/* NHẬN XÉT ĐỊA ĐIỂM                         */}
@@ -2098,16 +2213,27 @@ export default function TripLiveMapPage() {
       {/* DIALOG — HOÀN THÀNH THÀNH CÔNG                  */}
       {/* ============================================== */}
 
-      {dialog === 'done' && (
-        <ConfirmDialog
-          title={`Đã hoàn thành Ngày ${dayNumber}`}
-          message="Tiến độ đã lưu thành công. Bạn có thể xem ngày tiếp theo trong lịch trình."
-          cancelLabel="Xem bản đồ"
-          confirmLabel="Về chi tiết lịch trình"
-          onClose={() => setDialog(null)}
-          onConfirm={() => navigate(detailUrl)}
-        />
-      )}
+      {dialog === 'done' &&
+        (() => {
+          const nextDay = overview?.days.find((d) => d.dayNumber === dayNumber + 1);
+          const nextTargetUrl = nextDay
+            ? `${itineraryDayPath(nextDay.dayNumber)}?planId=${planId}`
+            : `${CLIENT_ROUTES.ITINERARY}?planId=${planId}`;
+          return (
+            <ConfirmDialog
+              title={`Đã hoàn thành Ngày ${dayNumber}`}
+              message={
+                nextDay
+                  ? `Tiến độ đã lưu thành công. Bạn có thể chuyển sang Ngày ${nextDay.dayNumber} ngay bây giờ.`
+                  : 'Chúc mừng bạn đã hoàn thành toàn bộ lịch trình! Quay về tổng quan để xem lại và đánh giá chuyến đi.'
+              }
+              cancelLabel="Xem bản đồ"
+              confirmLabel={nextDay ? `Sang Ngày ${nextDay.dayNumber}` : 'Về tổng quan lịch trình'}
+              onClose={() => setDialog(null)}
+              onConfirm={() => navigate(nextTargetUrl)}
+            />
+          );
+        })()}
 
       <NoticeToast message={notice} />
     </div>

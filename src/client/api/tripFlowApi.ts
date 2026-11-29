@@ -180,6 +180,7 @@ export interface ItineraryActivity {
   placeId: number;
   placeName: string;
   placeAddress: string | null;
+  imageUrl?: string | null;
 
   /**
    * Tọa độ điểm đến.

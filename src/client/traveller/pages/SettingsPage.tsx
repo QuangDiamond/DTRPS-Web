@@ -1,50 +1,18 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '@/components/common';
 import { useClientAuth } from '@/client/auth/clientAuthContext';
 import { useClientI18n } from '@/client/i18n/clientI18nContext';
 import { CLIENT_ROUTES } from '@/client/routePaths';
+import {
+  updateClientSetting,
+  useClientSettings,
+  type ClientAppSettings,
+} from '@/client/traveller/clientSettings';
 import Avatar from '@/client/traveller/components/Avatar';
 import { NoticeToast } from '@/client/ui/Overlay';
 import { useNotice } from '@/client/ui/useNotice';
 import PageBar from '@/client/ui/PageBar';
-
-/**
- * Tuỳ chọn ứng dụng — chỉ lưu trên trình duyệt này (BE chưa có API cài đặt cho du khách).
- * Ngôn ngữ / giao diện tối sẽ được áp dụng khi khu client hỗ trợ.
- */
-interface AppSettings {
-  language: string;
-  currency: string;
-  displayMode: string;
-  pushNotification: boolean;
-  tripReminder: boolean;
-  weatherNotification: boolean;
-  locationEnabled: boolean;
-}
-
-const STORAGE_KEY = 'smarttravel.client.settings';
-
-const DEFAULT_SETTINGS: AppSettings = {
-  language: 'Tiếng Việt',
-  currency: 'VND (₫)',
-  displayMode: 'Sáng (Light Mode)',
-  pushNotification: true,
-  tripReminder: true,
-  weatherNotification: true,
-  locationEnabled: true,
-};
-
-function readSettings(): AppSettings {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw
-      ? { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<AppSettings>) }
-      : DEFAULT_SETTINGS;
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
-}
 
 function SectionTitle({ children }: { children: string }) {
   return (
@@ -128,22 +96,16 @@ function SwitchSetting({
   );
 }
 
-/** Cài đặt ứng dụng — theo SettingsScreen của mobile */
+/** Cài đặt ứng dụng — đồng bộ với SettingsScreen của mobile và nối thật vào Thông báo + GPS */
 export default function SettingsPage() {
   const { user } = useClientAuth();
   const { lang, setLang, t } = useClientI18n();
-  const [settings, setSettings] = useState<AppSettings>(readSettings);
+  const settings = useClientSettings();
   const [notice, showNotice] = useNotice();
   if (!user) return null;
 
-  const update = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
-    const next = { ...settings, [key]: value };
-    setSettings(next);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Không lưu được thì chỉ áp dụng trong phiên này
-    }
+  const update = <K extends keyof ClientAppSettings>(key: K, value: ClientAppSettings[K]) => {
+    updateClientSetting(key, value);
     showNotice('Đã lưu cài đặt.');
   };
 
@@ -274,7 +236,7 @@ export default function SettingsPage() {
         </a>
         <Row>
           <SettingIcon name="info" />
-          <Texts title="Phiên bản ứng dụng" subtitle="Smart Travel AI Engine" />
+          <Texts title="Phiên bản ứng dụng" subtitle="SmartTravel Web 1.0.0" />
           <span className="text-[11px] font-semibold text-[#0891B2]">Web</span>
         </Row>
       </div>

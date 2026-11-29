@@ -17,6 +17,8 @@ import { CLIENT_ROUTES, itineraryDayPath, liveMapPath } from '@/client/routePath
 import { useClientAuth } from '@/client/auth/clientAuthContext';
 
 import PageBar from '@/client/ui/PageBar';
+import { ConfirmDialog, NoticeToast } from '@/client/ui/Overlay';
+import { useNotice } from '@/client/ui/useNotice';
 import Avatar from '@/client/traveller/components/Avatar';
 import TripFeedbackModal from '@/client/traveller/components/TripFeedbackModal';
 import WeatherForecastStrip from '@/client/traveller/components/WeatherForecastStrip';
@@ -44,6 +46,25 @@ function formatDate(value: string) {
   }
 
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+/** Ngày hôm nay theo giờ máy (YYYY-MM-DD) để so sánh bắt đầu chuyến đi sớm. */
+function todayLocalIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/** Cộng thêm số ngày vào chuỗi YYYY-MM-DD để hiển thị khoảng ngày mới sau khi tịnh tiến. */
+function addDaysIso(iso: string, offsetDays: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(y, (m || 1) - 1, (d || 1) + offsetDays);
+  const yy = dt.getFullYear();
+  const mm = String(dt.getMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
 }
 
 function formatTime(value: string | null) {
@@ -79,8 +100,9 @@ const STATUS_LABELS: Record<PlanStatus, string> = {
 
 function SummaryCard({ icon, label, value }: { icon: string; label: string; value: string }) {
   return (
-    <div className="flex min-w-0 items-start gap-3 rounded-2xl border border-[#E2EAEA] bg-white p-4 sm:p-5">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E9F5F7] text-[#0891B2]">
+    /* Hiệu ứng nâng nhẹ thẻ thống kê + phóng nhẹ icon khi di chuột */
+    <div className="group flex min-w-0 items-start gap-3 rounded-2xl border border-[#E2EAEA] bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#B2D9DD] hover:shadow-[0_8px_22px_rgba(8,47,73,0.07)] sm:p-5">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E9F5F7] text-[#0891B2] transition-transform duration-200 group-hover:scale-110">
         <Icon name={icon} className="text-[22px]" />
       </span>
       <div className="min-w-0">
@@ -130,8 +152,9 @@ function BudgetCard({
             aria-valuemax={100}
             aria-valuetext={`${Math.round(percent)}% ngân sách`}
           >
+            {/* Thanh tiến độ ngân sách chạy mượt theo tỷ lệ chi phí dự kiến */}
             <div
-              className={`h-full rounded-full transition-all ${overBudget ? 'bg-[#C66B42]' : 'bg-[#0891B2]'}`}
+              className={`h-full rounded-full transition-all duration-700 ease-out ${overBudget ? 'bg-[#C66B42]' : 'bg-[#0891B2]'}`}
               style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
             />
           </div>
@@ -166,6 +189,7 @@ function DayCard({
   dayExecutionStatus,
   starting,
   canStart,
+  startLocked,
   onStart,
   onEdit,
   onAdd,
@@ -176,6 +200,7 @@ function DayCard({
   dayExecutionStatus?: string;
   starting?: boolean;
   canStart?: boolean;
+  startLocked?: boolean;
   onStart?: () => void;
   onEdit?: (activity: ItineraryActivity, mode: EditMode) => void;
   onAdd?: () => void;
@@ -227,14 +252,18 @@ function DayCard({
       ) : (
         <ol className="px-4 py-5 sm:px-6">
           {activities.map((activity, index) => (
-            <li key={activity.itemId} className="relative flex gap-3 pb-5 last:pb-0 sm:gap-4">
+            <li
+              key={activity.itemId}
+              className="group/step relative flex gap-3 pb-5 last:pb-0 sm:gap-4"
+            >
               {index < activities.length - 1 && (
                 <span
                   aria-hidden="true"
                   className="absolute bottom-0 left-[15px] top-8 w-px bg-[#D3E8EA]"
                 />
               )}
-              <span className="relative z-[1] mt-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#CCE4E6] bg-[#ECF7F9] text-xs font-extrabold text-[#0891B2] ring-4 ring-white">
+              {/* Chấm số thứ tự nổi bật & phóng nhẹ khi di chuột vào thẻ hoạt động */}
+              <span className="relative z-[1] mt-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#CCE4E6] bg-[#ECF7F9] text-xs font-extrabold text-[#0891B2] ring-4 ring-white transition-all duration-200 group-hover/step:scale-110 group-hover/step:border-[#0E7490] group-hover/step:bg-[#0E7490] group-hover/step:text-white">
                 {index + 1}
               </span>
               <div className="min-w-0 flex-1">
@@ -247,7 +276,8 @@ function DayCard({
                     </span>
                   </p>
                 )}
-                <div className="rounded-2xl border border-[#E5EDED] bg-[#FCFDFD] p-4 transition-colors hover:border-[#B2D9DD] sm:p-5">
+                {/* Thẻ hoạt động có hiệu ứng nâng nhẹ + ảnh địa điểm zoom mượt khi hover */}
+                <div className="rounded-2xl border border-[#E5EDED] bg-[#FCFDFD] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#9FD4DB] hover:bg-white hover:shadow-[0_10px_24px_rgba(8,47,73,0.07)] sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                     <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#E8F4F6] px-2.5 py-1.5 text-xs font-bold tabular-nums text-[#0E7490]">
                       <Icon name="schedule" className="text-[16px]" />
@@ -257,18 +287,37 @@ function DayCard({
                       {formatMoney(activity.estimatedCost, currency)}
                     </span>
                   </div>
-                  <h4 className="mt-3 break-words text-base font-extrabold leading-snug tracking-tight text-[#163142] sm:text-lg">
-                    {activity.placeName}
-                  </h4>
-                  {activity.placeAddress && (
-                    <p className="mt-2 flex items-start gap-1.5 text-xs leading-5 text-[#61757A]">
-                      <Icon
-                        name="location_on"
-                        className="mt-0.5 shrink-0 text-[17px] text-[#0891B2]"
-                      />
-                      <span>{activity.placeAddress}</span>
-                    </p>
-                  )}
+                  <div className="mt-3 flex items-start gap-3.5">
+                    {/* Ảnh thumbnail địa điểm bo góc kèm hiệu ứng phóng nhẹ khi hover thẻ */}
+                    <div className="h-[68px] w-[68px] shrink-0 overflow-hidden rounded-xl border border-[#E2EAEA] bg-[#E8F5F7]">
+                      {activity.imageUrl ? (
+                        <img
+                          src={activity.imageUrl}
+                          alt={activity.placeName}
+                          loading="lazy"
+                          className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover/step:scale-108"
+                        />
+                      ) : (
+                        <span className="flex h-full w-full items-center justify-center text-[#0891B2]">
+                          <Icon name="place" className="text-[28px]" />
+                        </span>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="break-words text-base font-extrabold leading-snug tracking-tight text-[#163142] transition-colors group-hover/step:text-[#0E7490] sm:text-lg">
+                        {activity.placeName}
+                      </h4>
+                      {activity.placeAddress && (
+                        <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-5 text-[#61757A]">
+                          <Icon
+                            name="location_on"
+                            className="mt-0.5 shrink-0 text-[16px] text-[#0891B2]"
+                          />
+                          <span>{activity.placeAddress}</span>
+                        </p>
+                      )}
+                    </div>
+                  </div>
                   {activity.notes && (
                     <p className="mt-3 rounded-lg bg-[#F0F5F5] p-3 text-xs leading-5 text-[#506775]">
                       {activity.notes}
@@ -287,7 +336,7 @@ function DayCard({
                           key={action.mode}
                           type="button"
                           onClick={() => onEdit(activity, action.mode)}
-                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#DBE8EA] bg-white px-3 py-2 text-xs font-semibold text-[#0E7490] transition-colors hover:border-[#0891B2] hover:bg-[#E9F6F8] focus-visible:outline-2 focus-visible:outline-[#0891B2]"
+                          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#DBE8EA] bg-white px-3 py-2 text-xs font-semibold text-[#0E7490] transition-all duration-150 hover:border-[#0891B2] hover:bg-[#E9F6F8] active:scale-95 focus-visible:outline-2 focus-visible:outline-[#0891B2]"
                         >
                           <Icon name={action.icon} className="text-[17px]" />
                           {action.label}
@@ -330,9 +379,16 @@ function DayCard({
                 type="button"
                 disabled={starting}
                 onClick={onStart}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0E7490] px-4 py-3 text-sm font-bold text-white transition-all hover:bg-[#0891B2] active:scale-95 disabled:cursor-wait disabled:opacity-60 sm:w-auto"
+                className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-3 text-sm font-bold transition-all active:scale-95 disabled:cursor-wait disabled:opacity-60 sm:w-auto ${
+                  startLocked && dayExecutionStatus !== 'IN_PROGRESS'
+                    ? 'border border-[#D7E3E5] bg-[#F1F5F6] text-[#647B84] hover:bg-[#E7EFF1]'
+                    : 'bg-[#0E7490] text-white hover:bg-[#0891B2]'
+                }`}
               >
-                <Icon name="navigation" className="text-[18px]" />
+                <Icon
+                  name={startLocked && dayExecutionStatus !== 'IN_PROGRESS' ? 'lock' : 'navigation'}
+                  className="text-[18px]"
+                />
                 {starting
                   ? 'Đang mở...'
                   : dayExecutionStatus === 'IN_PROGRESS'
@@ -342,13 +398,17 @@ function DayCard({
             ))}
           <Link
             to={detailUrl}
-            className="flex w-full items-center justify-between gap-3 rounded-xl bg-[#F0F7F7] px-4 py-3 text-sm font-bold text-[#0E7490] transition-colors hover:bg-[#DCF1F3] sm:w-auto sm:min-w-[200px]"
+            /* Hiệu ứng nhấn nhún + mũi tên trượt nhẹ sang phải khi di chuột */
+            className="group flex w-full items-center justify-between gap-3 rounded-xl bg-[#F0F7F7] px-4 py-3 text-sm font-bold text-[#0E7490] transition-all duration-150 hover:bg-[#DCF1F3] active:scale-95 sm:w-auto sm:min-w-[200px]"
           >
             <span className="flex items-center gap-2">
               <Icon name="map" className="text-[19px]" />
               Xem chi tiết ngày {day.dayNumber}
             </span>
-            <Icon name="arrow_forward" className="text-[19px]" />
+            <Icon
+              name="arrow_forward"
+              className="text-[19px] transition-transform duration-200 group-hover:translate-x-1"
+            />
           </Link>
         </div>
       </footer>
@@ -1147,13 +1207,18 @@ export default function ItineraryOverviewPage() {
   const [addDay, setAddDay] = useState<ItineraryOverviewDay | null>(null);
   const [dayStatuses, setDayStatuses] = useState<Record<number, string>>({});
   const [startingDay, setStartingDay] = useState<number | null>(null);
-  const [startError, setStartError] = useState<string | null>(null);
+  const [notice, showNotice] = useNotice();
+  const [earlyStartConfirm, setEarlyStartConfirm] = useState<ItineraryOverviewDay | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
   useEffect(() => {
     setSavedNotice(false);
-    setStartError(null);
   }, [planId]);
-  const canEdit = planStatus === 'DRAFT' || planStatus === 'PLANNED';
+  // Khóa chỉnh sửa theo từng ngày: chỉ cho thêm/sửa ở các ngày chưa bắt đầu (NOT_STARTED),
+  // miễn chuyến đi chưa hoàn thành (COMPLETED) hoặc đã hủy (CANCELLED).
+  const planNotFinished = planStatus !== 'COMPLETED' && planStatus !== 'CANCELLED';
+  const canEditDay = (dayNumber: number) =>
+    planNotFinished && (dayStatuses[dayNumber] ?? 'NOT_STARTED') === 'NOT_STARTED';
+  const canEdit = planNotFinished;
   const canStartTrip = planStatus !== 'CANCELLED';
 
   useEffect(() => {
@@ -1175,24 +1240,44 @@ export default function ItineraryOverviewPage() {
     };
   }, [planId, validPlanId, retryCount]);
 
-  /** Bắt đầu / tiếp tục chuyến đi theo ngày và mở bản đồ dẫn đường Goong Maps. */
-  const startDay = async (dayNumber: number) => {
+  /** Thực thi gọi BE bắt đầu ngày và mở bản đồ dẫn đường Goong Maps. */
+  const executeStartDay = async (dayNumber: number) => {
     if (!validPlanId || startingDay !== null) return;
-    setStartError(null);
     const liveUrl = `${liveMapPath(dayNumber)}?planId=${planId}`;
-    if (dayStatuses[dayNumber] === 'IN_PROGRESS') {
-      navigate(liveUrl);
-      return;
-    }
     setStartingDay(dayNumber);
     try {
       await tripFlowApi.startTripDay(planId, dayNumber);
       navigate(liveUrl);
     } catch (caught) {
-      setStartError(errorMessage(caught));
+      showNotice(errorMessage(caught));
     } finally {
       setStartingDay(null);
     }
+  };
+
+  /** Kiểm tra điều kiện tuần tự & ngày khởi hành sớm trước khi bắt đầu ngày. */
+  const requestStartDay = (day: ItineraryOverviewDay) => {
+    if (!validPlanId || startingDay !== null) return;
+    const liveUrl = `${liveMapPath(day.dayNumber)}?planId=${planId}`;
+    if (dayStatuses[day.dayNumber] === 'IN_PROGRESS') {
+      navigate(liveUrl);
+      return;
+    }
+    if (day.dayNumber > 1) {
+      const prevNotDone = days.find(
+        (d) => d.dayNumber < day.dayNumber && dayStatuses[d.dayNumber] !== 'COMPLETED',
+      );
+      if (prevNotDone) {
+        showNotice(`Bạn cần hoàn thành Ngày ${prevNotDone.dayNumber} trước.`);
+        return;
+      }
+    }
+    const today = todayLocalIso();
+    if (day.visitDate && today < day.visitDate) {
+      setEarlyStartConfirm(day);
+      return;
+    }
+    void executeStartDay(day.dayNumber);
   };
 
   useEffect(() => {
@@ -1525,15 +1610,6 @@ export default function ItineraryOverviewPage() {
                   ))}
                 </nav>
               )}
-              {startError && (
-                <p
-                  role="alert"
-                  className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-800"
-                >
-                  <Icon name="warning" className="text-[20px] text-amber-600" />
-                  {startError}
-                </p>
-              )}
               {savedNotice && (
                 <p
                   role="status"
@@ -1558,14 +1634,23 @@ export default function ItineraryOverviewPage() {
                       dayExecutionStatus={dayStatuses[day.dayNumber]}
                       starting={startingDay === day.dayNumber}
                       canStart={canStartTrip && overview.status === 'ACTIVE'}
-                      onStart={() => void startDay(day.dayNumber)}
+                      startLocked={
+                        day.dayNumber > 1 &&
+                        days.some(
+                          (d) =>
+                            d.dayNumber < day.dayNumber && dayStatuses[d.dayNumber] !== 'COMPLETED',
+                        )
+                      }
+                      onStart={() => requestStartDay(day)}
                       onEdit={
-                        canEdit && overview.status === 'ACTIVE'
+                        canEditDay(day.dayNumber) && overview.status === 'ACTIVE'
                           ? (activity, mode) => setEditTarget({ day, activity, mode })
                           : undefined
                       }
                       onAdd={
-                        canEdit && overview.status === 'ACTIVE' ? () => setAddDay(day) : undefined
+                        canEditDay(day.dayNumber) && overview.status === 'ACTIVE'
+                          ? () => setAddDay(day)
+                          : undefined
                       }
                     />
                   ))}
@@ -1592,9 +1677,10 @@ export default function ItineraryOverviewPage() {
                             .getElementById(`itinerary-day-${day.dayId}`)
                             ?.scrollIntoView({ block: 'start', behavior: 'smooth' })
                         }
-                        className="flex w-full items-center gap-3 rounded-xl p-2.5 text-left hover:bg-[#F0F7F7] focus-visible:outline-[#0891B2]"
+                        /* Hiệu ứng nhấn nhún + trượt mũi tên sang phải khi di chuột ở mục chọn nhanh ngày */
+                        className="group flex w-full cursor-pointer items-center gap-3 rounded-xl p-2.5 text-left transition-all duration-150 hover:bg-[#ECF7F9] active:scale-[0.98] focus-visible:outline-[#0891B2]"
                       >
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#ECF7F9] text-sm font-extrabold text-[#0891B2]">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#ECF7F9] text-sm font-extrabold text-[#0891B2] transition-colors group-hover:bg-[#0E7490] group-hover:text-white">
                           {day.dayNumber}
                         </span>
                         <span className="min-w-0 flex-1">
@@ -1607,7 +1693,7 @@ export default function ItineraryOverviewPage() {
                         </span>
                         <Icon
                           name="chevron_right"
-                          className="shrink-0 text-[19px] text-[#0891B2]"
+                          className="shrink-0 text-[19px] text-[#0891B2] transition-transform duration-200 group-hover:translate-x-1"
                         />
                       </button>
                     ))}
@@ -1692,6 +1778,37 @@ export default function ItineraryOverviewPage() {
         />
       )}
 
+      {/* HỘP THOẠI XÁC NHẬN KHI BẮT ĐẦU SỚM HƠN NGÀY DỰ KIẾN */}
+      {earlyStartConfirm &&
+        overview &&
+        (() => {
+          const today = todayLocalIso();
+          const isFirstDay = earlyStartConfirm.dayNumber === 1;
+          const shiftedEnd = addDaysIso(today, Math.max(0, days.length - 1));
+          return (
+            <ConfirmDialog
+              title={
+                isFirstDay
+                  ? 'Bắt đầu chuyến đi sớm?'
+                  : `Bắt đầu Ngày ${earlyStartConfirm.dayNumber} sớm?`
+              }
+              message={
+                isFirstDay
+                  ? `Chuyến đi dự kiến khởi hành vào ${formatDate(earlyStartConfirm.visitDate)}. Nếu bắt đầu ngay hôm nay (${formatDate(today)}), toàn bộ lịch trình sẽ tự cập nhật sang ${formatDate(today)} – ${formatDate(shiftedEnd)} để đồng bộ dự báo thời tiết.`
+                  : `Ngày ${earlyStartConfirm.dayNumber} dự kiến vào ${formatDate(earlyStartConfirm.visitDate)}. Bạn có chắc muốn bắt đầu sớm ngay hôm nay không?`
+              }
+              confirmLabel={isFirstDay ? 'Bắt đầu ngay hôm nay' : 'Bắt đầu ngay'}
+              cancelLabel="Hủy"
+              onConfirm={() => {
+                const targetDay = earlyStartConfirm.dayNumber;
+                setEarlyStartConfirm(null);
+                void executeStartDay(targetDay);
+              }}
+              onClose={() => setEarlyStartConfirm(null)}
+            />
+          );
+        })()}
+
       {/* MODAL ĐÁNH GIÁ CHUYẾN ĐI */}
       {showFeedbackModal && validPlanId && (
         <TripFeedbackModal
@@ -1700,6 +1817,8 @@ export default function ItineraryOverviewPage() {
           onSubmitted={(feedback: TripFeedbackResponse) => setTripFeedback(feedback)}
         />
       )}
+      {/* Toast nổi tự biến mất ở cạnh dưới màn hình — luôn thấy dù đang cuộn ở bất kỳ ngày nào */}
+      <NoticeToast message={notice} />
     </div>
   );
 }

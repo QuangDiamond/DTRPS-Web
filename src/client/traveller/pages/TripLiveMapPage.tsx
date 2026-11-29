@@ -1856,13 +1856,22 @@ export default function TripLiveMapPage() {
                 Tính lại đường
               </button>
 
+              {/* Khi đã có GPS thật thì đổi sang trạng thái tích xanh "Đã lấy GPS" cho dễ nhận biết */}
               <button
                 type="button"
                 onClick={focusMyPosition}
-                className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-2 text-[11px] font-extrabold text-[#0E7490]"
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-2 text-[11px] font-extrabold transition-all active:scale-95 ${
+                  myLocation && !tracker.manual
+                    ? 'border border-[#A7F3D0] bg-[#ECFDF5] text-[#0F766E]'
+                    : 'bg-white text-[#0E7490]'
+                }`}
               >
-                <Icon name="my_location" className="text-[16px]" />
-                Lấy GPS
+                <Icon
+                  name={myLocation && !tracker.manual ? 'check_circle' : 'my_location'}
+                  filled={Boolean(myLocation && !tracker.manual)}
+                  className={`text-[16px] ${myLocation && !tracker.manual ? 'text-[#10B981]' : ''}`}
+                />
+                {myLocation && !tracker.manual ? 'Đã lấy GPS' : 'Lấy GPS'}
               </button>
 
               {myLocation && (

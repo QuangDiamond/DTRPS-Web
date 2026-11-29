@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '@/components/common';
 import { clientRequest, ClientApiError, errorMessage } from '@/client/api/http';
 import {
@@ -13,7 +13,7 @@ import {
 import { placesApi } from '@/client/api/placesApi';
 import { referenceApi } from '@/client/api/referenceApi';
 import type { PlaceSummary } from '@/client/api/types';
-import { CLIENT_ROUTES, itineraryDayPath } from '@/client/routePaths';
+import { CLIENT_ROUTES, itineraryDayPath, liveMapPath } from '@/client/routePaths';
 import { useClientAuth } from '@/client/auth/clientAuthContext';
 
 import PageBar from '@/client/ui/PageBar';
@@ -50,6 +50,25 @@ function formatTime(value: string | null) {
   return value ? value.slice(0, 5) : '--:--';
 }
 
+/** Tự gợi ý khung giờ nối tiếp sau hoạt động cuối cùng trong ngày (mặc định 09:00 – 11:00). */
+function suggestNextSlot(day: ItineraryOverviewDay): { start: string; end: string } {
+  const toMin = (hhmm: string | null) => {
+    if (!hhmm) return null;
+    const [h, m] = hhmm.slice(0, 5).split(':').map(Number);
+    return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
+  };
+  const fmt = (mins: number) =>
+    `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+
+  const ends = day.activities
+    .map((a) => toMin(a.endTime) ?? toMin(a.startTime))
+    .filter((v): v is number => v !== null);
+  if (ends.length === 0) return { start: '09:00', end: '11:00' };
+  const startMin = Math.min(Math.max(...ends) + 30, 21 * 60);
+  const endMin = Math.min(startMin + 120, 23 * 60 + 30);
+  return { start: fmt(startMin), end: fmt(endMin) };
+}
+
 const STATUS_LABELS: Record<PlanStatus, string> = {
   DRAFT: 'Bản nháp',
   PLANNED: 'Đã lên kế hoạch',
@@ -75,10 +94,10 @@ function SummaryCard({ icon, label, value }: { icon: string; label: string; valu
 }
 
 function BudgetCard({
-                      total,
-                      budget,
-                      currency,
-                    }: {
+  total,
+  budget,
+  currency,
+}: {
   total: number;
   budget: number | null | undefined;
   currency: string;
@@ -141,15 +160,25 @@ function BudgetCard({
 
 // Hiển thị từng hoạt động theo timeline, không thay đổi dữ liệu Backend.
 function DayCard({
-                   day,
-                   planId,
-                   currency,
-                   onEdit,
-                 }: {
+  day,
+  planId,
+  currency,
+  dayExecutionStatus,
+  starting,
+  canStart,
+  onStart,
+  onEdit,
+  onAdd,
+}: {
   day: ItineraryOverviewDay;
   planId: number;
   currency: string;
+  dayExecutionStatus?: string;
+  starting?: boolean;
+  canStart?: boolean;
+  onStart?: () => void;
   onEdit?: (activity: ItineraryActivity, mode: EditMode) => void;
+  onAdd?: () => void;
 }) {
   const activities = [...day.activities].sort((a, b) => a.itemOrder - b.itemOrder);
   const detailUrl = `${itineraryDayPath(day.dayNumber)}?planId=${planId}`;
@@ -272,19 +301,359 @@ function DayCard({
           ))}
         </ol>
       )}
-      <footer className="flex border-t border-[#E9EFEF] px-5 py-3 sm:justify-end sm:px-6">
-        <Link
-          to={detailUrl}
-          className="flex w-full items-center justify-between gap-3 rounded-xl bg-[#F0F7F7] px-4 py-3 text-sm font-bold text-[#0E7490] transition-colors hover:bg-[#DCF1F3] sm:w-auto sm:min-w-[240px]"
-        >
-          <span className="flex items-center gap-2">
-            <Icon name="map" className="text-[19px]" />
-            Xem chi tiết ngày {day.dayNumber}
-          </span>
-          <Icon name="arrow_forward" className="text-[19px]" />
-        </Link>
+      <footer className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#E9EFEF] px-5 py-3 sm:px-6">
+        {/* Nút thêm địa điểm trực tiếp vào ngày này (chỉ hiện khi kế hoạch còn quyền chỉnh sửa) */}
+        {onAdd ? (
+          <button
+            type="button"
+            onClick={onAdd}
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#B2D9DD] bg-white px-4 py-3 text-sm font-bold text-[#0E7490] transition-all hover:border-[#0891B2] hover:bg-[#ECF7F9] active:scale-95 sm:w-auto"
+          >
+            <Icon name="add_location_alt" className="text-[19px]" />
+            Thêm địa điểm
+          </button>
+        ) : (
+          <span />
+        )}
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          {/* Nút bắt đầu / tiếp tục chuyến đi theo ngày ngay tại tổng quan lịch trình */}
+          {canStart &&
+            onStart &&
+            activities.length > 0 &&
+            (dayExecutionStatus === 'COMPLETED' ? (
+              <span className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#E3F6E5] px-4 py-3 text-sm font-bold text-[#23793A] sm:w-auto">
+                <Icon name="check_circle" className="text-[18px]" />
+                Đã hoàn thành ngày {day.dayNumber}
+              </span>
+            ) : (
+              <button
+                type="button"
+                disabled={starting}
+                onClick={onStart}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0E7490] px-4 py-3 text-sm font-bold text-white transition-all hover:bg-[#0891B2] active:scale-95 disabled:cursor-wait disabled:opacity-60 sm:w-auto"
+              >
+                <Icon name="navigation" className="text-[18px]" />
+                {starting
+                  ? 'Đang mở...'
+                  : dayExecutionStatus === 'IN_PROGRESS'
+                    ? `Tiếp tục ngày ${day.dayNumber}`
+                    : `Bắt đầu chuyến đi — Ngày ${day.dayNumber}`}
+              </button>
+            ))}
+          <Link
+            to={detailUrl}
+            className="flex w-full items-center justify-between gap-3 rounded-xl bg-[#F0F7F7] px-4 py-3 text-sm font-bold text-[#0E7490] transition-colors hover:bg-[#DCF1F3] sm:w-auto sm:min-w-[200px]"
+          >
+            <span className="flex items-center gap-2">
+              <Icon name="map" className="text-[19px]" />
+              Xem chi tiết ngày {day.dayNumber}
+            </span>
+            <Icon name="arrow_forward" className="text-[19px]" />
+          </Link>
+        </div>
       </footer>
     </section>
+  );
+}
+
+/** Modal thêm địa điểm trực tiếp vào một ngày trong lịch trình (gọi POST /api/itinerary-days/{dayId}/items). */
+function AddActivityModal({
+  overview,
+  day,
+  onClose,
+  onSaved,
+}: {
+  overview: ItineraryOverview;
+  day: ItineraryOverviewDay;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const initialSlot = useMemo(() => suggestNextSlot(day), [day]);
+  const [start, setStart] = useState(initialSlot.start);
+  const [end, setEnd] = useState(initialSlot.end);
+  const [keyword, setKeyword] = useState('');
+  const [province, setProvince] = useState<string | null>(null);
+  const [provinceLoading, setProvinceLoading] = useState(true);
+  const [provinceError, setProvinceError] = useState('');
+  const [results, setResults] = useState<PlaceSummary[]>([]);
+  const [selectedPlace, setSelectedPlace] = useState<PlaceSummary | null>(null);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+
+  const usedIds = useMemo(
+    () => new Set(overview.days.flatMap((d) => d.activities.map((a) => a.placeId))),
+    [overview],
+  );
+
+  useEffect(() => {
+    let active = true;
+    referenceApi
+      .provinces()
+      .then((list) => {
+        if (!active) return;
+        const destination = overview.destination.trim().toLocaleLowerCase('vi');
+        const matched = list.find(
+          (p) =>
+            p.name.trim().toLocaleLowerCase('vi') === destination ||
+            p.code.toLowerCase() === destination,
+        );
+        if (matched) setProvince(matched.code);
+        else setProvinceError('Không xác định được mã tỉnh/thành của chuyến đi.');
+      })
+      .catch((e) => {
+        if (active) setProvinceError(errorMessage(e));
+      })
+      .finally(() => {
+        if (active) setProvinceLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [overview.destination]);
+
+  useEffect(() => {
+    if (!province) return;
+    let active = true;
+    setSearchLoading(true);
+    setSearchError('');
+    const timer = window.setTimeout(() => {
+      const loadAll = async () => {
+        const all: PlaceSummary[] = [];
+        for (let page = 0; active; page += 1) {
+          const result = await placesApi.list({
+            province,
+            keyword: keyword.trim(),
+            page,
+            size: 100,
+          });
+          all.push(...result.items);
+          if (result.items.length === 0 || all.length >= result.total) break;
+        }
+        return all;
+      };
+      loadAll()
+        .then((items) => {
+          if (active) setResults(items.filter((p) => !usedIds.has(p.id)));
+        })
+        .catch((e) => {
+          if (active) setSearchError(errorMessage(e));
+        })
+        .finally(() => {
+          if (active) setSearchLoading(false);
+        });
+    }, 250);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [province, keyword, usedIds]);
+
+  async function save() {
+    setSaveError('');
+    if (!selectedPlace) {
+      setSaveError('Vui lòng chọn một địa điểm để thêm vào ngày.');
+      return;
+    }
+    if (!start || !end) {
+      setSaveError('Vui lòng chọn giờ bắt đầu và giờ kết thúc.');
+      return;
+    }
+    if (start >= end) {
+      setSaveError('Giờ kết thúc phải sau giờ bắt đầu.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await tripFlowApi.addItem(day.dayId, {
+        placeId: selectedPlace.id,
+        startTime: `${start}:00`,
+        endTime: `${end}:00`,
+      });
+      onSaved();
+    } catch (e) {
+      setSaveError(errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="add-activity-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !saving) onClose();
+      }}
+    >
+      <div className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-[26px] bg-white shadow-2xl">
+        <header className="flex items-start justify-between gap-3 border-b border-[#E9EFEF] px-6 py-4">
+          <div className="min-w-0">
+            <h2 id="add-activity-title" className="text-lg font-extrabold text-[#163142]">
+              Thêm địa điểm vào Ngày {day.dayNumber}
+            </h2>
+            <p className="mt-0.5 text-xs text-[#61757A]">
+              {formatDate(day.visitDate)} · {overview.destination}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={onClose}
+            aria-label="Đóng"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#61757A] hover:bg-[#F0F5F5]"
+          >
+            <Icon name="close" className="text-[20px]" />
+          </button>
+        </header>
+
+        <div className="overflow-y-auto px-6 py-5">
+          <div>
+            <label htmlFor="add-place-search" className="text-sm font-extrabold text-[#163142]">
+              Tìm địa điểm tại {overview.destination}
+            </label>
+            <div className="relative mt-2.5">
+              <Icon
+                name="search"
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[19px] text-[#61757A]"
+              />
+              <input
+                id="add-place-search"
+                type="search"
+                value={keyword}
+                disabled={saving || provinceLoading}
+                onChange={(e) => setKeyword(e.target.value)}
+                placeholder="Nhập tên địa điểm..."
+                className="h-11 w-full rounded-xl border border-[#DBE7E9] bg-[#F8FBFB] pl-10 pr-4 text-sm text-[#163142] focus:outline-[#0891B2]"
+              />
+            </div>
+
+            {provinceError && (
+              <p className="mt-3 rounded-xl bg-red-50 p-3 text-xs text-red-700">{provinceError}</p>
+            )}
+            {searchError && (
+              <p className="mt-3 rounded-xl bg-red-50 p-3 text-xs text-red-700">{searchError}</p>
+            )}
+
+            {provinceLoading || searchLoading ? (
+              <p className="mt-3 rounded-xl bg-[#F5F8F8] p-4 text-center text-xs text-[#61757A]">
+                Đang tải danh sách địa điểm...
+              </p>
+            ) : (
+              <div className="mt-3 max-h-60 space-y-2 overflow-y-auto">
+                {results.length === 0 && (
+                  <p className="rounded-xl bg-[#F5F8F8] p-4 text-xs text-[#61757A]">
+                    Không tìm thấy địa điểm phù hợp. Thử nhập từ khóa khác.
+                  </p>
+                )}
+                {results.map((place) => (
+                  <button
+                    type="button"
+                    key={place.id}
+                    disabled={saving}
+                    aria-pressed={selectedPlace?.id === place.id}
+                    onClick={() => setSelectedPlace(place)}
+                    className={`flex w-full items-center gap-3 rounded-xl border p-2.5 text-left transition-colors ${
+                      selectedPlace?.id === place.id
+                        ? 'border-[#0891B2] bg-[#ECF7F9]'
+                        : 'border-[#E5EDED] hover:bg-[#F5F8F8]'
+                    }`}
+                  >
+                    {place.coverUrl ? (
+                      <img
+                        src={place.coverUrl}
+                        alt=""
+                        loading="lazy"
+                        className="h-13 w-[72px] shrink-0 rounded-lg object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-13 w-[72px] shrink-0 items-center justify-center rounded-lg bg-[#ECF7F9] text-[#0891B2]">
+                        <Icon name="place" className="text-[22px]" />
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-bold text-[#163142]">{place.name}</span>
+                      <span className="mt-0.5 line-clamp-1 text-xs text-[#61757A]">
+                        {place.address || overview.destination}
+                      </span>
+                    </span>
+                    <Icon
+                      name={
+                        selectedPlace?.id === place.id ? 'check_circle' : 'radio_button_unchecked'
+                      }
+                      className="shrink-0 text-[20px] text-[#0891B2]"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+            <p className="mt-2.5 text-xs text-[#61757A]">
+              Các địa điểm đã có trong lịch trình được ẩn để tránh trùng lặp.
+            </p>
+          </div>
+
+          <div className="mt-5">
+            <h3 className="text-sm font-extrabold text-[#163142]">Khung giờ tham quan</h3>
+            <div className="mt-2.5 grid grid-cols-2 gap-3">
+              <label className="min-w-0 rounded-2xl border border-[#E2EAEA] bg-[#F8FBFB] p-3 text-xs font-semibold text-[#61757A]">
+                Giờ bắt đầu
+                <input
+                  type="time"
+                  required
+                  value={start}
+                  disabled={saving}
+                  onChange={(e) => setStart(e.target.value)}
+                  className="mt-2 block w-full min-w-0 rounded-lg border border-[#DBE7E9] bg-white px-2 py-2.5 text-base font-extrabold tabular-nums text-[#163142] focus:outline-[#0891B2]"
+                />
+              </label>
+              <label className="min-w-0 rounded-2xl border border-[#E2EAEA] bg-[#F8FBFB] p-3 text-xs font-semibold text-[#61757A]">
+                Giờ kết thúc
+                <input
+                  type="time"
+                  required
+                  value={end}
+                  disabled={saving}
+                  onChange={(e) => setEnd(e.target.value)}
+                  className="mt-2 block w-full min-w-0 rounded-lg border border-[#DBE7E9] bg-white px-2 py-2.5 text-base font-extrabold tabular-nums text-[#163142] focus:outline-[#0891B2]"
+                />
+              </label>
+            </div>
+          </div>
+
+          {saveError && (
+            <p
+              role="alert"
+              className="mt-4 rounded-xl bg-red-50 p-3 text-xs font-medium text-red-700"
+            >
+              {saveError}
+            </p>
+          )}
+        </div>
+
+        <footer className="flex items-center justify-end gap-2.5 border-t border-[#E9EFEF] px-6 py-4">
+          <button
+            type="button"
+            disabled={saving}
+            onClick={onClose}
+            className="rounded-xl border border-[#DBE7E9] bg-white px-4 py-2.5 text-xs font-bold text-[#506775] hover:bg-[#F5F8F8]"
+          >
+            Hủy
+          </button>
+          <button
+            type="button"
+            disabled={saving || !selectedPlace}
+            onClick={() => void save()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0E7490] px-5 py-2.5 text-xs font-bold text-white transition-all hover:bg-[#0891B2] active:scale-95 disabled:opacity-50"
+          >
+            <Icon name="add" className="text-[17px]" />
+            {saving ? 'Đang thêm...' : `Thêm vào Ngày ${day.dayNumber}`}
+          </button>
+        </footer>
+      </div>
+    </div>
   );
 }
 
@@ -292,13 +661,13 @@ function DayCard({
 type EditMode = 'time' | 'replace' | 'swap';
 
 function EditActivityModal({
-                             overview,
-                             activity,
-                             day,
-                             initialMode,
-                             onClose,
-                             onSaved,
-                           }: {
+  overview,
+  activity,
+  day,
+  initialMode,
+  onClose,
+  onSaved,
+}: {
   overview: ItineraryOverview;
   activity: ItineraryActivity;
   day: ItineraryOverviewDay;
@@ -369,7 +738,12 @@ function EditActivityModal({
       const loadAll = async () => {
         const all: PlaceSummary[] = [];
         for (let page = 0; active; page += 1) {
-          const result = await placesApi.list({ province, keyword: keyword.trim(), page, size: 100 });
+          const result = await placesApi.list({
+            province,
+            keyword: keyword.trim(),
+            page,
+            size: 100,
+          });
           all.push(...result.items);
           if (result.items.length === 0 || all.length >= result.total) break;
         }
@@ -419,10 +793,10 @@ function EditActivityModal({
             ...(mode === 'swap'
               ? { swapWithItemId: swapTarget!.activity.itemId }
               : {
-                startTime: start + ':00',
-                endTime: end + ':00',
-                ...(mode === 'replace' ? { placeId: replacement!.id } : {}),
-              }),
+                  startTime: start + ':00',
+                  endTime: end + ':00',
+                  ...(mode === 'replace' ? { placeId: replacement!.id } : {}),
+                }),
           },
         },
       );
@@ -737,6 +1111,7 @@ function EditActivityModal({
  */
 export default function ItineraryOverviewPage() {
   const { user } = useClientAuth();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
   // Cảnh báo trả về khi vừa tạo lịch trình (truyền từ màn Địa điểm đã chọn qua navigation state).
@@ -769,11 +1144,56 @@ export default function ItineraryOverviewPage() {
     activity: ItineraryActivity;
     mode: EditMode;
   } | null>(null);
+  const [addDay, setAddDay] = useState<ItineraryOverviewDay | null>(null);
+  const [dayStatuses, setDayStatuses] = useState<Record<number, string>>({});
+  const [startingDay, setStartingDay] = useState<number | null>(null);
+  const [startError, setStartError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
   useEffect(() => {
     setSavedNotice(false);
+    setStartError(null);
   }, [planId]);
   const canEdit = planStatus === 'DRAFT' || planStatus === 'PLANNED';
+  const canStartTrip = planStatus !== 'CANCELLED';
+
+  useEffect(() => {
+    if (!validPlanId) return;
+    let active = true;
+    tripFlowApi
+      .tripProgress(planId)
+      .then((progress) => {
+        if (!active) return;
+        const map: Record<number, string> = {};
+        for (const d of progress.days) map[d.dayNumber] = d.status;
+        setDayStatuses(map);
+      })
+      .catch(() => {
+        if (active) setDayStatuses({});
+      });
+    return () => {
+      active = false;
+    };
+  }, [planId, validPlanId, retryCount]);
+
+  /** Bắt đầu / tiếp tục chuyến đi theo ngày và mở bản đồ dẫn đường Goong Maps. */
+  const startDay = async (dayNumber: number) => {
+    if (!validPlanId || startingDay !== null) return;
+    setStartError(null);
+    const liveUrl = `${liveMapPath(dayNumber)}?planId=${planId}`;
+    if (dayStatuses[dayNumber] === 'IN_PROGRESS') {
+      navigate(liveUrl);
+      return;
+    }
+    setStartingDay(dayNumber);
+    try {
+      await tripFlowApi.startTripDay(planId, dayNumber);
+      navigate(liveUrl);
+    } catch (caught) {
+      setStartError(errorMessage(caught));
+    } finally {
+      setStartingDay(null);
+    }
+  };
 
   useEffect(() => {
     setPlanStatus(null);
@@ -1008,10 +1428,7 @@ export default function ItineraryOverviewPage() {
       {!loading && !error && !notFound && overview && (
         <>
           <section className="relative overflow-hidden rounded-[28px] bg-[#12344A] px-6 py-8 text-white shadow-[0_12px_30px_rgba(8,47,73,0.12)] sm:px-9 sm:py-10">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-[#0891B2]"
-            />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[#0891B2]" />
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -right-32 -top-40 h-[420px] w-[420px] rounded-full border-[60px] border-white/[0.06]"
@@ -1108,6 +1525,15 @@ export default function ItineraryOverviewPage() {
                   ))}
                 </nav>
               )}
+              {startError && (
+                <p
+                  role="alert"
+                  className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-800"
+                >
+                  <Icon name="warning" className="text-[20px] text-amber-600" />
+                  {startError}
+                </p>
+              )}
               {savedNotice && (
                 <p
                   role="status"
@@ -1129,10 +1555,17 @@ export default function ItineraryOverviewPage() {
                       day={day}
                       planId={overview.planId}
                       currency={currency}
+                      dayExecutionStatus={dayStatuses[day.dayNumber]}
+                      starting={startingDay === day.dayNumber}
+                      canStart={canStartTrip && overview.status === 'ACTIVE'}
+                      onStart={() => void startDay(day.dayNumber)}
                       onEdit={
                         canEdit && overview.status === 'ACTIVE'
                           ? (activity, mode) => setEditTarget({ day, activity, mode })
                           : undefined
+                      }
+                      onAdd={
+                        canEdit && overview.status === 'ACTIVE' ? () => setAddDay(day) : undefined
                       }
                     />
                   ))}
@@ -1240,6 +1673,19 @@ export default function ItineraryOverviewPage() {
           onClose={() => setEditTarget(null)}
           onSaved={() => {
             setEditTarget(null);
+            setSavedNotice(true);
+            setRetryCount((count) => count + 1);
+          }}
+        />
+      )}
+
+      {addDay && overview && canEdit && (
+        <AddActivityModal
+          overview={overview}
+          day={addDay}
+          onClose={() => setAddDay(null)}
+          onSaved={() => {
+            setAddDay(null);
             setSavedNotice(true);
             setRetryCount((count) => count + 1);
           }}

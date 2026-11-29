@@ -314,17 +314,19 @@ function PlanCard({
             {opening ? 'Đang kiểm tra...' : primaryActionLabel(plan)}
             {!opening && <Icon name="arrow_forward" className="text-[16px]" />}
           </button>
-          {/* Chỉ cho mở giỏ / thêm địa điểm khi kế hoạch còn quyền sửa (DRAFT hoặc PLANNED) */}
+          {/* Chỉ hiện nút thêm địa điểm khi kế hoạch còn quyền sửa (DRAFT/PLANNED); ẩn nút Giỏ ở DRAFT để không trùng với "Tiếp tục lập kế hoạch" */}
           {editable && (
             <>
-              <Link
-                to={selectedUrl}
-                title="Xem địa điểm đã chọn"
-                aria-label={`Địa điểm đã chọn của ${plan.title}`}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#EBEDFF] text-[#0E7490] transition-all hover:bg-[#DCE2FF] active:scale-95"
-              >
-                <Icon name="shopping_basket" className="text-[20px]" />
-              </Link>
+              {plan.status !== 'DRAFT' && (
+                <Link
+                  to={selectedUrl}
+                  title="Xem địa điểm đã chọn"
+                  aria-label={`Địa điểm đã chọn của ${plan.title}`}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#EBEDFF] text-[#0E7490] transition-all hover:bg-[#DCE2FF] active:scale-95"
+                >
+                  <Icon name="shopping_basket" className="text-[20px]" />
+                </Link>
+              )}
               <Link
                 to={suggestionsUrl}
                 title="Xem danh sách địa điểm"

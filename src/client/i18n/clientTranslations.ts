@@ -49,7 +49,7 @@ const EXACT_VI_TO_EN: Record<string, string> = {
   'của riêng bạn': 'way',
   'Tìm địa điểm, nhận gợi ý cá nhân hóa và để SmartTravel sắp xếp lịch trình theo sở thích, ngân sách của bạn.':
     'Discover places, get personalized AI suggestions, and let SmartTravel organize your itinerary by your interests and budget.',
-  'Lập kế hoạch với AI': 'Plan with AI',
+  'Lập kế hoạch': 'Plan a trip',
   'Lập kế hoạch chuyến đi': 'Plan a trip',
   'Khám phá địa điểm': 'Explore places',
   'Được tài trợ': 'Sponsored',

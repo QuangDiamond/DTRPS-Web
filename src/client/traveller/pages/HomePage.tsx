@@ -375,7 +375,7 @@ export default function HomePage() {
               className="btn-shine flex items-center gap-1.5 rounded-full bg-white px-5 py-3 text-[13px] font-extrabold text-[#0E7490] shadow-lg transition-transform hover:bg-[#EFFDFF] active:scale-95"
             >
               <Icon name="auto_awesome" className="text-[18px]" />
-              Lập kế hoạch với AI
+              Lập kế hoạch
             </Link>
             <Link
               to={CLIENT_ROUTES.EXPLORE}

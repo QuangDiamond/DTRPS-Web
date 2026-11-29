@@ -332,7 +332,7 @@ export default function ClientShell() {
         }`}
       >
         <div className="flex h-16 w-full items-center justify-between gap-3 px-4 md:px-6 lg:px-10">
-          <AppLogo subtitle={partnerMode ? 'BUSINESS OWNER' : 'VIETNAM AI PLANNER'} onDark />
+          <AppLogo subtitle={partnerMode ? 'BUSINESS OWNER' : undefined} onDark />
           <nav
             ref={navRef}
             className="relative hidden min-w-0 flex-1 items-center justify-center gap-0.5 md:flex xl:gap-1"

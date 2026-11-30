@@ -239,6 +239,12 @@ export default function TripLiveMapPage() {
   // Địa điểm đã tự căn bản đồ theo toàn tuyến.
   const fittedItemRef = useRef<number | null>(null);
 
+  // Lưu tuyến trước lúc người dùng bấm "Tính lại đường" để báo rõ tuyến đã tối ưu hay vừa cập nhật.
+  const manualRerouteRef = useRef<{
+    polyline: string | null;
+    distanceMeters: number | null;
+  } | null>(null);
+
   // ====================================================
   // NGÀY ĐANG XEM VÀ CÁC ĐỊA ĐIỂM
   // ====================================================
@@ -488,12 +494,27 @@ export default function TripLiveMapPage() {
 
         setRoute(response);
         setSelectedRouteIndex(0);
+
+        if (manualRerouteRef.current) {
+          const prev = manualRerouteRef.current;
+          manualRerouteRef.current = null;
+          const sameRoute =
+            prev.polyline === response.route.polyline ||
+            (prev.distanceMeters !== null &&
+              Math.abs(prev.distanceMeters - response.route.distanceMeters) < 30);
+          showNotice(
+            sameRoute
+              ? 'Đã kiểm tra lại — Bạn đang ở tuyến đường tối ưu nhất.'
+              : 'Đã cập nhật tuyến đường mới theo vị trí hiện tại.',
+          );
+        }
       })
       .catch((error: unknown) => {
         if (!mountedRef.current || routeSequence.current !== requestId) {
           return;
         }
 
+        manualRerouteRef.current = null;
         setRouteError(errorMessage(error));
 
         setRoute(null);
@@ -1064,6 +1085,19 @@ export default function TripLiveMapPage() {
       return;
     }
 
+    const prev = {
+      polyline: activeRoute?.polyline ?? null,
+      distanceMeters: activeRoute?.distanceMeters ?? null,
+    };
+
+    if (detourStop && fixRef.current) {
+      void fetchDetourRoute(fixRef.current.coordinate, detourStop, vehicle, false).then(() => {
+        showNotice('Đã cập nhật lại tuyến tới cây xăng theo vị trí hiện tại.');
+      });
+      return;
+    }
+
+    manualRerouteRef.current = prev;
     lastRouteRequest.current = null;
 
     setRerouteVersion((value) => value + 1);
@@ -1935,17 +1969,20 @@ export default function TripLiveMapPage() {
               <p className="mt-1 text-[11px] text-[#BD4F4F]">Chưa có GPS nên chưa thể chỉ đường.</p>
             )}
 
-            {/* NÚT TÍNH LẠI TUYẾN */}
+            {/* NÚT TÍNH LẠI TUYẾN — xoay icon khi đang tải + nhấn nhún mượt */}
 
             <div className="mt-3 flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={refreshRoute}
-                disabled={routeLoading}
-                className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-2 text-[11px] font-extrabold text-[#0E7490] disabled:opacity-50"
+                disabled={routeLoading || detourLoading}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white px-3 py-2 text-[11px] font-extrabold text-[#0E7490] transition-all hover:bg-[#ECF7F9] active:scale-95 disabled:cursor-wait disabled:opacity-65"
               >
-                <Icon name="refresh" className="text-[16px]" />
-                Tính lại đường
+                <Icon
+                  name="refresh"
+                  className={`text-[16px] ${routeLoading || detourLoading ? 'animate-spin' : ''}`}
+                />
+                {routeLoading || detourLoading ? 'Đang tính...' : 'Tính lại đường'}
               </button>
 
               {/* Khi đã có GPS thật thì đổi sang trạng thái tích xanh "Đã lấy GPS" cho dễ nhận biết */}

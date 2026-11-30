@@ -531,6 +531,13 @@ const EXACT_VI_TO_EN: Record<string, string> = {
   'Bạn đã chệch tuyến': 'Off route',
   'Bạn đã tới cây xăng': 'Arrived at gas station',
   'Đang tính lại đường...': 'Recalculating route...',
+  'Đang tính lại tuyến đường...': 'Recalculating route...',
+  'Đã kiểm tra lại — Bạn đang ở tuyến đường tối ưu nhất.':
+    'Route checked — You are already on the fastest route.',
+  'Đã cập nhật tuyến đường mới theo vị trí hiện tại.': 'Route updated for your current location.',
+  'Đã cập nhật lại tuyến tới cây xăng theo vị trí hiện tại.':
+    'Gas station route updated for your current location.',
+  'Đang tính...': 'Calculating...',
   'Đang chờ tuyến đường mới': 'Waiting for new route',
   'Đang tính tuyến đường bám phố...': 'Calculating street route...',
   'Chưa có tuyến đường. Bật GPS để tính tuyến Goong.':

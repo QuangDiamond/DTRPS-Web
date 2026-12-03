@@ -1997,7 +1997,7 @@
       "poiDestinationName": "POI destination name",
       "eGPhoCo": "e.g. Phố cổ Hội An (Hoi An Ancient Town)",
       "mainCategory": "Main category <c0>*</c0>",
-      "subCategoriesAiSuggestion": "Sub-categories / AI suggestion tags",
+      "subCategoriesAiSuggestion": "Sub-categories / Suggestion tags",
       "separateWithCommas": "Separate with commas",
       "admissionPriceVnd": "Admission price (in VND)",
       "eG120000": "e.g. 120,000 VND / ticket",

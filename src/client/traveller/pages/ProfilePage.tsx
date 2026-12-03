@@ -267,7 +267,7 @@ export default function ProfilePage() {
       </div>
 
       <div className="pt-5 pb-4 text-center">
-        <p className="text-[11px] font-semibold text-[#728493]">SmartTravel • Web</p>
+        <p className="text-[11px] font-semibold text-[#728493]">SmartTravel Vietnam • Web</p>
         <p className="text-[10px] text-[#5FABB4]">Khám phá Việt Nam theo cách thông minh nhất ✨</p>
       </div>
 

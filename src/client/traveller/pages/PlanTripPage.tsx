@@ -3,13 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '@/shared/components';
 import { errorMessage } from '@/client/api/http';
 import { referenceApi } from '@/client/api/referenceApi';
-import { tripFlowApi, type TravelPace } from '@/client/api/tripFlowApi';
+import { tripFlowApi, type TravelPace, type TripRecommendationOptions, type TripTransport } from '@/client/api/tripFlowApi';
 import type { CategoryGroup, ReferenceItem, TravelPreferences } from '@/client/api/types';
 import { userApi } from '@/client/api/userApi';
 import { CLIENT_ROUTES } from '@/client/routePaths';
 import {
-  COMPANION_OPTIONS,
-  type CompanionId,
   EXPERIENCE_QUESTIONS,
   EXPERIENCE_TO_CATEGORIES,
   PACE_OPTIONS,
@@ -20,8 +18,6 @@ import { useTraveller } from '@/client/traveller/travellerContext';
 import PageBar from '@/client/ui/PageBar';
 
 const MAX_BUDGET = 1_000_000_000;
-const DEFAULT_BUDGET = 10_000_000;
-const BUDGET_STEP = 1_000_000;
 const moneyFormatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
 
 const PACE_TO_API: Record<PaceId, TravelPace> = {
@@ -73,9 +69,9 @@ function SectionCard({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-[20px] bg-white p-4">
+    <section className="min-w-0 rounded-2xl border border-[#DDECEF] bg-white p-4 shadow-sm">
       <div className="mb-3 flex items-center">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EBEDFF] text-[#0891B2]">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E1F9FB] text-[#0E7490]">
           <Icon name={icon} className="text-[19px]" />
         </span>
         <div className="ml-2.5 min-w-0 flex-1">
@@ -124,15 +120,19 @@ export default function PlanTripPage() {
 
   const [provinces, setProvinces] = useState<ReferenceItem[]>([]);
   const [provincesFailed, setProvincesFailed] = useState(false);
-  const [destinationId, setDestinationId] = useState('');
+  const [provinceCodes, setProvinceCodes] = useState<string[]>([]);
+  const [transports, setTransports] = useState<TripTransport[]>(['car']);
+  const [dining, setDining] = useState<TripRecommendationOptions['dining']>('ANY');
+  const [lodgingCodes, setLodgingCodes] = useState<string[]>([]);
+  const [priority, setPriority] = useState<TripRecommendationOptions['priority']>('DEFAULT');
   const [startDate, setStartDate] = useState(() => addDays(new Date(), 7));
   const [days, setDays] = useState(4);
-  const [companion, setCompanion] = useState<CompanionId>('couple');
-  const [members, setMembers] = useState(2);
+  const [memberInput, setMemberInput] = useState('2');
+  const members = Number(memberInput);
 
   // Ngân sách TỔNG CHO CHUYẾN ĐI, không tự nhân theo số người.
-  const [budgetInput, setBudgetInput] = useState(String(DEFAULT_BUDGET));
-  const budget = Math.min(MAX_BUDGET, Math.max(0, Number(budgetInput) || 0));
+  const [budgetInput, setBudgetInput] = useState('');
+  const budget = Number(budgetInput);
 
   const [typeGroups, setTypeGroups] = useState<CategoryGroup[]>([]);
   const [savedCategoryCodes, setSavedCategoryCodes] = useState<string[]>([]);
@@ -182,6 +182,7 @@ export default function PlanTripPage() {
         const preferences = preferencesResult.value;
         setSavedCategoryCodes(initialCategories(groups, preferences));
         setSavedExperiencePreferences(preferences.experiencePreferences);
+        if (preferences.specialNeeds.includes('vegetarian')) setDining('VEGETARIAN');
       },
     );
     return () => {
@@ -189,7 +190,9 @@ export default function PlanTripPage() {
     };
   }, []);
 
-  const destination = provinces.find((item) => item.code === destinationId);
+  const destinations = provinceCodes.flatMap((code) => provinces.filter((item) => item.code === code));
+  const destinationName = destinations.map((item) => item.name).join(', ');
+  const lodgingTypes = typeGroups.find((group) => group.code === 'lodging')?.subtypes ?? [];
   const endDate = addDays(startDate, days - 1);
   const minDate = toInputDate(new Date());
   const experienceSet = new Set(savedExperiencePreferences);
@@ -198,36 +201,28 @@ export default function PlanTripPage() {
   ).filter((option) => experienceSet.has(option.code));
 
   const setBudgetValue = (value: string) => {
-    // Chỉ nhận chữ số; giới hạn cả nhập tay lẫn kéo ở 1 tỷ.
-    const digits = value.replace(/\D/g, '');
-    setBudgetInput(
-      digits === '' ? '' : String(Math.min(MAX_BUDGET, Number(digits))),
-    );
+    setBudgetInput(value.replace(/\D/g, ''));
     setError(null);
-  };
-
-  const selectCompanion = (id: CompanionId) => {
-    setCompanion(id);
-    setMembers(COMPANION_OPTIONS.find((item) => item.id === id)!.defaultCount);
-  };
-
-  const changeMembers = (delta: number) => {
-    const next = Math.min(20, Math.max(1, members + delta));
-    setMembers(next);
-    if (next === 1) setCompanion('solo');
-    else if (companion === 'solo') setCompanion(next === 2 ? 'couple' : 'friends');
   };
 
   const submit = async () => {
     if (submitting) return;
     setError(null);
 
-    if (!destination) {
+    if (destinations.length === 0) {
       setError('Hãy chọn điểm đến.');
       return;
     }
     if (toInputDate(startDate) < minDate) {
       setError('Ngày bắt đầu không thể ở trong quá khứ.');
+      return;
+    }
+    if (!Number.isInteger(members) || members < 1 || members > 20) {
+      setError('Số người phải từ 1 đến 20.');
+      return;
+    }
+    if (transports.length === 0) {
+      setError('Hãy chọn ít nhất một phương tiện.');
       return;
     }
     if (budget <= 0 || budget > MAX_BUDGET) {
@@ -256,16 +251,16 @@ export default function PlanTripPage() {
 
     setSubmitting(true);
     try {
-      const companionLabel = COMPANION_OPTIONS.find((item) => item.id === companion)?.label;
       const saved = await tripFlowApi.createPlan({
-        title: `Du lịch ${destination.name} ${days} ngày`,
-        destination: destination.name,
+        title: `Du lịch ${destinationName} ${days} ngày`.slice(0, 255),
+        destination: destinations[0].name,
+        recommendationOptions: { provinceCodes, transports, dining, lodgingCodes, priority },
         startDate: toInputDate(startDate),
         endDate: toInputDate(endDate),
         budget, // Tổng ngân sách chính xác người dùng đã nhập.
         currency: 'VND',
         groupSize: members,
-        description: companionLabel ? `Hình thức đồng hành: ${companionLabel}` : null,
+        description: null,
         categoryCodes,
         experiencePreferences: savedExperiencePreferences,
         travelPace: PACE_TO_API[pace],
@@ -277,8 +272,8 @@ export default function PlanTripPage() {
         .map((group) => group.code);
       const interests = typesToInterests(typeGroups, groupCodes, categoryCodes);
       startPlan({
-        destinationId,
-        destinationName: destination.name,
+        destinationId: provinceCodes[0],
+        destinationName,
         days,
         members,
         interests,
@@ -293,53 +288,37 @@ export default function PlanTripPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl pb-36 md:pb-4">
+    <div className="mx-auto max-w-5xl pb-36 md:pb-6">
       <PageBar title="Lập kế hoạch chuyến đi" backTo={CLIENT_ROUTES.TRIPS} />
 
-      <span className="inline-flex items-center gap-1 rounded-full bg-[#C0F5FB] px-2.5 py-1 text-[10px] font-bold text-[#0E7490]">
-        <Icon name="auto_awesome" className="text-[12px]" />
-        Smart Travel
-      </span>
-      <h2 className="mt-2 text-[20px] font-extrabold text-[#13364A] md:text-[24px]">
-        Tạo lịch trình du lịch cá nhân hóa
-      </h2>
-      <p className="mt-1 text-[12px] text-[#72818C]">
-        Chọn điểm đến, ngân sách và sở thích để bắt đầu hành trình.
-      </p>
-
-      <div className="mt-4 grid gap-3.5 md:grid-cols-2">
+      <div className="mt-3 grid gap-3 md:grid-cols-2">
         {/* ĐIỂM ĐẾN */}
         <SectionCard
           icon="location_on"
-          title="Điểm đến mơ ước"
-          subtitle="Chọn tỉnh/thành du lịch"
+          title="Điểm đến"
+          subtitle="Có thể chọn nhiều tỉnh/thành"
         >
-          <div className="relative">
-            <Icon
-              name="near_me"
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[18px] text-[#0891B2]"
-            />
-            <select
-              value={destinationId}
-              onChange={(event) => setDestinationId(event.target.value)}
-              aria-label="Điểm đến"
-              className="h-12 w-full cursor-pointer appearance-none rounded-2xl border border-[#E3E7F0] bg-[#F8F8FF] pl-10 pr-10 text-[14px] font-bold text-[#13364A] focus:outline-none focus:ring-2 focus:ring-client-primary/30"
-            >
-              <option value="" disabled>
-                {provincesFailed
-                  ? 'Không tải được danh sách tỉnh/thành'
-                  : 'Chọn tỉnh/thành'}
-              </option>
-              {provinces.map((item) => (
-                <option key={item.code} value={item.code}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-            <Icon
-              name="expand_more"
-              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[22px] text-[#72818C]"
-            />
+          <select
+            value=""
+            onChange={(event) => setProvinceCodes([...provinceCodes, event.target.value])}
+            aria-label="Thêm tỉnh/thành"
+            className="h-12 w-full rounded-2xl border border-[#E3E7F0] bg-[#F8F8FF] px-3 text-sm font-bold text-[#13364A]"
+          >
+            <option value="" disabled>
+              {provincesFailed ? 'Không tải được tỉnh/thành' : 'Thêm tỉnh/thành'}
+            </option>
+            {provinces.filter((item) => !provinceCodes.includes(item.code)).map((item) => (
+              <option key={item.code} value={item.code}>{item.name}</option>
+            ))}
+          </select>
+          <div className="flex flex-wrap gap-2 empty:hidden [&:not(:empty)]:mt-2">
+            {destinations.map((item) => (
+              <button key={item.code} type="button" aria-label={`Bỏ ${item.name}`}
+                className="rounded-full bg-[#E1F9FB] px-3 py-1.5 text-xs font-bold text-[#0E7490]"
+                onClick={() => setProvinceCodes(provinceCodes.filter((code) => code !== item.code))}>
+                {item.name} ×
+              </button>
+            ))}
           </div>
         </SectionCard>
 
@@ -349,110 +328,46 @@ export default function PlanTripPage() {
           title="Thời gian chuyến đi"
           subtitle="Chọn ngày bắt đầu và số ngày"
         >
-          <div className="rounded-2xl border border-[#E3E7F0] bg-[#F8F8FF] px-3.5 py-2.5">
-            <p className="text-[15px] font-extrabold text-[#13364A]">
-              {formatDate(startDate)} - {formatDate(endDate)}
-            </p>
-            <p className="text-[11px] font-semibold text-[#0891B2]">
-              {days} ngày {days - 1} đêm
-            </p>
-          </div>
-          <div className="mt-2 flex items-center justify-between gap-2">
-            <label htmlFor="trip-start" className="text-[12px] font-semibold text-[#72818C]">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
+            <label htmlFor="trip-start" className="min-w-0 text-xs font-semibold text-[#506581]">
               Ngày đi
+              <input
+                id="trip-start"
+                type="date"
+                min={minDate}
+                value={toInputDate(startDate)}
+                onChange={(event) => {
+                  if (!event.target.value) return;
+                  const [year, month, day] = event.target.value.split('-').map(Number);
+                  setStartDate(new Date(year, month - 1, day));
+                }}
+                className="mt-1 block h-11 w-full min-w-0 rounded-xl border border-[#E3E7F0] bg-[#F8F8FF] px-2 text-sm font-bold text-[#13364A]"
+              />
             </label>
-            <input
-              id="trip-start"
-              type="date"
-              min={minDate}
-              value={toInputDate(startDate)}
-              onChange={(event) => {
-                if (!event.target.value) return;
-                const [year, month, day] = event.target.value.split('-').map(Number);
-                setStartDate(new Date(year, month - 1, day));
-              }}
-              className="rounded-xl bg-[#F8F8FF] px-3 py-1.5 text-[13px] font-bold text-[#13364A] focus:outline-none focus:ring-2 focus:ring-client-primary/30"
-            />
-          </div>
-          <div className="mt-2.5 flex items-center justify-between">
-            <span className="text-[12px] font-semibold text-[#72818C]">Số ngày</span>
-            <div className="flex items-center gap-2.5">
-              <StepperButton
-                icon="remove"
-                label="Bớt một ngày"
-                disabled={days <= 1}
-                onClick={() => setDays(days - 1)}
-              />
-              <span className="w-[70px] text-center text-[13px] font-bold text-[#13364A]">
-                {days} ngày
-              </span>
-              <StepperButton
-                icon="add"
-                label="Thêm một ngày"
-                disabled={days >= 14}
-                onClick={() => setDays(days + 1)}
-              />
+            <div>
+              <span className="text-xs font-semibold text-[#506581]">Số ngày</span>
+              <div className="mt-1 flex h-11 items-center justify-center gap-2 rounded-xl bg-[#F8F8FF] px-1.5">
+                <StepperButton icon="remove" label="Bớt một ngày" disabled={days <= 1}
+                  onClick={() => setDays(days - 1)} />
+                <span className="w-5 text-center text-sm font-bold text-[#13364A]">{days}</span>
+                <StepperButton icon="add" label="Thêm một ngày" disabled={days >= 14}
+                  onClick={() => setDays(days + 1)} />
+              </div>
             </div>
           </div>
+          <p className="mt-2 text-xs font-semibold text-[#0E7490]">
+            {days} ngày · {days - 1} đêm · Về ngày {formatDate(endDate)}
+          </p>
         </SectionCard>
 
         {/* BẠN ĐỒNG HÀNH */}
-        <SectionCard icon="groups" title="Bạn đồng hành" subtitle="Số lượng và kiểu nhóm du lịch">
-          <div className="grid grid-cols-2 gap-2">
-            {COMPANION_OPTIONS.map((item) => {
-              const active = item.id === companion;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => selectCompanion(item.id)}
-                  aria-pressed={active}
-                  className={`flex items-center gap-2 rounded-2xl px-3 py-2.5 text-left ${
-                    active
-                      ? 'border-[1.5px] border-[#0891B2] bg-[#E1F9FB]'
-                      : 'border border-[#E3E7F0] bg-[#F8F8FF]'
-                  }`}
-                >
-                  <Icon
-                    name={item.icon}
-                    className={`text-[19px] ${active ? 'text-[#0E7490]' : 'text-[#72818C]'}`}
-                  />
-                  <span>
-                    <span className="block text-[12px] font-bold text-[#13364A]">
-                      {item.label}
-                    </span>
-                    <span className="block text-[10px] text-[#72818C]">{item.note}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="mt-2.5 flex items-center justify-between">
-            <span className="text-[12px] font-semibold text-[#72818C]">
-              Tùy chỉnh thành viên:
-            </span>
-            <div className="flex items-center gap-3">
-              <StepperButton
-                icon="remove"
-                label="Bớt một người"
-                disabled={members <= 1}
-                onClick={() => changeMembers(-1)}
-              />
-              <span className="w-6 text-center text-[15px] font-extrabold text-[#13364A]">
-                {members}
-              </span>
-              <StepperButton
-                icon="add"
-                label="Thêm một người"
-                filled
-                disabled={members >= 20}
-                onClick={() => changeMembers(1)}
-              />
-            </div>
-          </div>
+        <SectionCard icon="groups" title="Bạn đồng hành" subtitle="Tổng số người, tính cả bạn">
+          <input type="number" min={1} max={20} step={1} aria-label="Số người"
+            value={memberInput} onChange={(event) => setMemberInput(event.target.value)}
+            className="h-12 w-full rounded-2xl border border-[#E3E7F0] bg-[#F8F8FF] px-3 text-sm font-bold" />
+          <p className="mt-2 text-xs text-[#72818C]">Từ 1 đến 20 người.</p>
         </SectionCard>
-
-        {/* NGÂN SÁCH: NHẬP TAY + KÉO TỐI ĐA 1 TỶ */}
+        {/* NGÂN SÁCH */}
         <SectionCard
           icon="account_balance_wallet"
           title="Ngân sách dự kiến"
@@ -479,55 +394,61 @@ export default function PlanTripPage() {
           <p id="trip-budget-description" className="mt-1.5 text-[12px] font-bold text-[#0891B2]">
             {formatMoney(budget)}
           </p>
-
-          <div className="mt-4 flex items-center justify-between gap-2">
-            <label htmlFor="trip-budget-slider" className="text-[12px] font-semibold text-[#506581]">
-              Hoặc kéo để chọn
-            </label>
-            <span className="text-[11px] text-[#72818C]">Tối đa 1 tỷ</span>
-          </div>
-          <input
-            id="trip-budget-slider"
-            type="range"
-            min={0}
-            max={MAX_BUDGET}
-            step={BUDGET_STEP}
-            value={budget}
-            onChange={(event) => setBudgetValue(event.target.value)}
-            className="mt-3 w-full cursor-pointer accent-[#0891B2]"
-            aria-label="Kéo chọn tổng ngân sách chuyến đi"
-          />
-          <div className="flex justify-between text-[10px] font-medium text-[#72818C]">
-            <span>0 đ</span>
-            <span>500 triệu</span>
-            <span>1 tỷ</span>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {[5_000_000, 10_000_000, 30_000_000, 50_000_000, 100_000_000].map(
-              (amount) => (
-                <button
-                  key={amount}
-                  type="button"
-                  aria-pressed={budget === amount}
-                  onClick={() => setBudgetValue(String(amount))}
-                  className={`rounded-full border px-3 py-1.5 text-[11px] font-bold transition-colors ${
-                    budget === amount
-                      ? 'border-[#0891B2] bg-[#E1F9FB] text-[#0E7490]'
-                      : 'border-[#E3E7F0] bg-white text-[#506581] hover:border-[#0891B2]'
-                  }`}
-                >
-                  {moneyFormatter.format(amount / 1_000_000)} triệu
-                </button>
-              ),
-            )}
-          </div>
           <p className="mt-2 text-[11px] leading-5 text-[#72818C]">
-            Đây là ngân sách của <strong>toàn bộ {members} người</strong>, không phải giá trên mỗi người.
-            Số tiền nhập sẽ được lưu trực tiếp vào kế hoạch.
+            Tổng ngân sách tính cho cả nhóm.
           </p>
         </SectionCard>
 
-        {/* CÁ NHÂN HÓA: đã thiết lập ở Sở thích du lịch, chỉ hiện tóm tắt + đường dẫn chỉnh sửa. */}
+        <SectionCard icon="near_me" title="Phương tiện" subtitle="Có thể chọn nhiều phương tiện">
+          <div className="grid grid-cols-3 gap-2">
+            {([
+              ['walk', 'Đi bộ', 'directions_walk'],
+              ['car', 'Ô tô', 'directions_car'],
+              ['motorbike', 'Xe máy', 'two_wheeler'],
+            ] as const).map(([value, label, icon]) => (
+              <button key={value} type="button" aria-pressed={transports.includes(value)}
+                onClick={() => setTransports((selected) => selected.includes(value)
+                  ? selected.filter((item) => item !== value)
+                  : [...selected, value])}
+                className={`flex min-h-12 flex-wrap items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-xs font-bold focus-visible:outline-2 focus-visible:outline-[#0891B2] ${
+                  transports.includes(value) ? 'border-[#0891B2] bg-[#E1F9FB] text-[#0E7490]' : 'border-[#E3E7F0] bg-[#F8F8FF] text-[#506581] hover:border-[#0891B2]'
+                }`}>
+                <Icon name={icon} className="text-[19px]" />
+                {label}
+              </button>
+            ))}
+          </div>
+        </SectionCard>
+        <SectionCard icon="restaurant" title="Ăn uống" subtitle="Lựa chọn ăn chay được lấy mặc định từ hồ sơ sở thích">
+          <select aria-label="Phong cách ăn uống" value={dining}
+            onChange={(event) => setDining(event.target.value as TripRecommendationOptions['dining'])}
+            className="h-12 w-full rounded-2xl border border-[#E3E7F0] bg-[#F8F8FF] px-3 text-sm">
+            <option value="ANY">Mọi phong cách</option>
+            <option value="VEGETARIAN">Ăn chay</option>
+          </select>
+        </SectionCard>
+        <SectionCard icon="place" title="Nghỉ ngơi" subtitle="Chọn loại lưu trú hoặc để trống để xem tất cả">
+          <div className="flex flex-wrap gap-2">
+            {lodgingTypes.map((item) => (
+              <label key={item.code} className="flex items-center gap-2 rounded-xl border border-[#E3E7F0] px-3 py-2 text-sm">
+                <input type="checkbox" checked={lodgingCodes.includes(item.code)}
+                  onChange={(event) => setLodgingCodes(event.target.checked
+                    ? [...lodgingCodes, item.code]
+                    : lodgingCodes.filter((code) => code !== item.code))} />
+                {item.name}
+              </label>
+            ))}
+          </div>
+        </SectionCard>
+        <SectionCard icon="tune" title="Ưu tiên gợi ý" subtitle="Chọn tiêu chí dùng để xếp hạng địa điểm">
+          <select aria-label="Ưu tiên gợi ý" value={priority}
+            onChange={(event) => setPriority(event.target.value as TripRecommendationOptions['priority'])}
+            className="h-12 w-full rounded-2xl border border-[#E3E7F0] bg-[#F8F8FF] px-3 text-sm">
+            <option value="DEFAULT">Mặc định</option>
+            <option value="PLACE">Ưu tiên độ phù hợp của địa điểm</option>
+            <option value="BUDGET">Ưu tiên chi phí phù hợp ngân sách</option>
+          </select>
+        </SectionCard>
         <div className="min-w-0 md:col-span-2">
           <SectionCard
             icon="auto_awesome"
@@ -581,10 +502,10 @@ export default function PlanTripPage() {
         <div className="md:col-span-2">
           <SectionCard
             icon="speed"
-            title="Nhịp độ chuyến đi (Travel Pace)"
+            title="Nhịp độ chuyến đi"
             subtitle="Tần suất và mật độ hoạt động"
           >
-            <div role="radiogroup" aria-label="Nhịp độ chuyến đi" className="grid gap-2">
+            <div role="radiogroup" aria-label="Nhịp độ chuyến đi" className="grid gap-2 sm:grid-cols-3">
               {PACE_OPTIONS.map((item) => {
                 const selected = item.id === pace;
                 return (
@@ -594,7 +515,7 @@ export default function PlanTripPage() {
                     role="radio"
                     aria-checked={selected}
                     onClick={() => setPace(item.id)}
-                    className={`flex items-start rounded-2xl p-3 text-left ${
+                    className={`flex min-w-0 items-start rounded-xl p-2.5 text-left ${
                       selected
                         ? 'border-[1.5px] border-[#0891B2] bg-[#E1F9FB]'
                         : 'border border-[#E3E7F0] bg-[#F8F8FF]'
@@ -608,9 +529,9 @@ export default function PlanTripPage() {
                     {selected && <Icon name="check" className="text-[14px]" />}
                   </span>
                     <span className="flex-1">
-                    <span className="flex items-center justify-between gap-2">
+                    <span className="flex flex-wrap items-center justify-between gap-x-2">
                       <span className="text-[13px] font-bold text-[#13364A]">
-                        {item.label} ({item.english})
+                        {item.label}
                       </span>
                       <span className="text-[10px] font-semibold text-[#0891B2]">
                         {item.perDay}
@@ -628,11 +549,7 @@ export default function PlanTripPage() {
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-[62px] z-20 bg-white px-4 pb-3 pt-2.5 md:static md:mt-4 md:rounded-[20px]">
-        <p className="mb-2 flex items-center justify-center gap-1 text-[11px] text-[#72818C]">
-          <Icon name="bolt" filled className="text-[14px] text-[#E0A100]" />
-          AI đề xuất địa điểm; hệ thống xếp lịch sau khi bạn chọn địa điểm
-        </p>
+      <div className="fixed inset-x-0 bottom-[62px] z-20 border-t border-[#DDECEF] bg-white px-4 py-3 md:static md:mt-3 md:flex md:items-center md:justify-end md:gap-3 md:rounded-2xl md:border">
         {error && (
           <p role="alert" className="mb-2 text-center text-[12px] text-client-danger">
             {error}
@@ -642,9 +559,9 @@ export default function PlanTripPage() {
           type="button"
           onClick={() => void submit()}
           disabled={submitting || categoriesLoading}
-          className="flex h-12 w-full items-center justify-center gap-1.5 rounded-full bg-[#0E7490] text-[14px] font-bold text-white hover:bg-client-primary disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0E7490] px-5 text-[14px] font-bold text-white hover:bg-client-primary disabled:cursor-not-allowed disabled:opacity-60 md:w-auto"
         >
-          {submitting ? 'Đang lưu kế hoạch...' : 'Tạo chuyến đi của tôi'}
+          {submitting ? 'Đang lưu kế hoạch...' : 'Xem gợi ý chuyến đi'}
           <Icon
             name={submitting ? 'hourglass_empty' : 'arrow_forward'}
             className="text-[18px]"

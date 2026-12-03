@@ -55,7 +55,7 @@ const STEPS = [
   },
   {
     icon: 'auto_awesome',
-    title: 'AI gợi ý kèm % phù hợp',
+    title: 'Gợi ý địa điểm kèm % phù hợp',
     text: 'Mỗi địa điểm có độ phù hợp và lý do được gợi ý, bạn tự do thêm hay bỏ.',
   },
   {
@@ -341,7 +341,7 @@ export default function HomePage() {
           value: <CountUp value={provinceCount} />,
           label: 'tỉnh thành',
         },
-        { icon: 'auto_awesome', value: 'AI', label: 'gợi ý theo sở thích' },
+        { icon: 'auto_awesome', value: 'Gợi ý', label: 'theo sở thích' },
       ].filter(Boolean) as { icon: string; value: ReactNode; label: string }[],
     [placeTotal, provinceCount],
   );
@@ -375,7 +375,7 @@ export default function HomePage() {
               className="btn-shine flex items-center gap-1.5 rounded-full bg-white px-5 py-3 text-[13px] font-extrabold text-[#0E7490] shadow-lg transition-transform hover:bg-[#EFFDFF] active:scale-95"
             >
               <Icon name="auto_awesome" className="text-[18px]" />
-              Lập kế hoạch
+              Lập kế hoạch chuyến đi
             </Link>
             <Link
               to={CLIENT_ROUTES.EXPLORE}

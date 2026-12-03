@@ -559,9 +559,8 @@ export default function SelectedPlacesPage() {
 
             <p className="flex-1 text-[12px] leading-[19px] text-[#5C6F87]">
               Chỉ những địa điểm đã chọn mới được đưa vào
-              lịch trình. sẽ xếp theo ngày, giờ mở
-              cửa, khoảng cách ước lượng và nhịp độ;
-              không dùng AI để xếp lịch.
+              lịch trình. Hệ thống sẽ xếp theo ngày, giờ mở
+              cửa, khoảng cách ước lượng và nhịp độ.
             </p>
           </div>
 

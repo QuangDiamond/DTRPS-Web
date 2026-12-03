@@ -13,7 +13,19 @@ export type TravelPace = 'RELAXED' | 'BALANCED' | 'PACKED';
 
 export type PlanStatus = 'DRAFT' | 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 
+export type TripTransport = 'walk' | 'car' | 'motorbike';
+
+export interface TripRecommendationOptions {
+  provinceCodes: string[];
+  transports?: TripTransport[];
+  transport?: TripTransport | 'bus' | 'train' | 'plane' | null;
+  dining: 'ANY' | 'VEGETARIAN';
+  lodgingCodes: string[];
+  priority: 'DEFAULT' | 'PLACE' | 'BUDGET';
+}
+
 export interface CreateTravelPlanInput {
+  recommendationOptions?: TripRecommendationOptions;
   title: string;
   destination: string;
 
@@ -54,6 +66,7 @@ export interface TravelPlanResponse extends CreateTravelPlanInput {
 }
 
 export interface TripPlace {
+  categoryGroup?: string | null;
   placeId: number;
   name: string;
   address: string | null;
@@ -84,6 +97,8 @@ export interface AiScoreBreakdown {
 }
 
 export interface AiRecommendedPlace {
+  province?: string | null;
+  categoryGroup?: string | null;
   rank: number;
   placeId: number;
   name: string;
@@ -121,7 +136,8 @@ export function toAiTripPlace(place: AiRecommendedPlace, destination: string): T
     placeId: place.placeId,
     name: place.name,
     address: place.address,
-    province: destination,
+    province: place.province ?? destination,
+    categoryGroup: place.categoryGroup,
     categoryCode: place.categoryCode,
     categoryName: place.categoryCode,
     imageUrl: place.imageUrl,

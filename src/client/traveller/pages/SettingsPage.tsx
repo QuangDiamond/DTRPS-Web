@@ -236,7 +236,7 @@ export default function SettingsPage() {
         </a>
         <Row>
           <SettingIcon name="info" />
-          <Texts title="Phiên bản ứng dụng" subtitle="SmartTravel Web 1.0.0" />
+          <Texts title="Phiên bản ứng dụng" subtitle="SmartTravel Vietnam Web 1.0.0" />
           <span className="text-[11px] font-semibold text-[#0891B2]">Web</span>
         </Row>
       </div>

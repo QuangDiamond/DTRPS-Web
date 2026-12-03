@@ -420,11 +420,13 @@ function DayCard({
 function AddActivityModal({
   overview,
   day,
+  provinceCodes,
   onClose,
   onSaved,
 }: {
   overview: ItineraryOverview;
   day: ItineraryOverviewDay;
+  provinceCodes: string[] | undefined;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -433,6 +435,7 @@ function AddActivityModal({
   const [end, setEnd] = useState(initialSlot.end);
   const [keyword, setKeyword] = useState('');
   const [province, setProvince] = useState<string | null>(null);
+  const [provinceOptions, setProvinceOptions] = useState<{ code: string; name: string }[]>([]);
   const [provinceLoading, setProvinceLoading] = useState(true);
   const [provinceError, setProvinceError] = useState('');
   const [results, setResults] = useState<PlaceSummary[]>([]);
@@ -453,6 +456,13 @@ function AddActivityModal({
       .provinces()
       .then((list) => {
         if (!active) return;
+        if (provinceCodes?.length) {
+          const options = list.filter((item) => provinceCodes.includes(item.code));
+          setProvinceOptions(options);
+          if (options[0]) setProvince(options[0].code);
+          else setProvinceError('Không xác định được tỉnh/thành của chuyến đi.');
+          return;
+        }
         const destination = overview.destination.trim().toLocaleLowerCase('vi');
         const matched = list.find(
           (p) =>
@@ -471,7 +481,7 @@ function AddActivityModal({
     return () => {
       active = false;
     };
-  }, [overview.destination]);
+  }, [overview.destination, provinceCodes]);
 
   useEffect(() => {
     if (!province) return;
@@ -573,8 +583,24 @@ function AddActivityModal({
         <div className="overflow-y-auto px-6 py-5">
           <div>
             <label htmlFor="add-place-search" className="text-sm font-extrabold text-[#163142]">
-              Tìm địa điểm tại {overview.destination}
+              Tìm địa điểm trong chuyến đi
             </label>
+            {provinceOptions.length > 1 && (
+              <select
+                aria-label="Tỉnh/thành thêm địa điểm"
+                value={province ?? ''}
+                disabled={saving}
+                className="mt-2 w-full rounded-xl border border-[#DBE7E9] bg-white p-2 text-sm"
+                onChange={(event) => {
+                  setProvince(event.target.value);
+                  setSelectedPlace(null);
+                }}
+              >
+                {provinceOptions.map((item) => (
+                  <option key={item.code} value={item.code}>{item.name}</option>
+                ))}
+              </select>
+            )}
             <div className="relative mt-2.5">
               <Icon
                 name="search"
@@ -725,6 +751,7 @@ function EditActivityModal({
   activity,
   day,
   initialMode,
+  provinceCodes,
   onClose,
   onSaved,
 }: {
@@ -732,6 +759,7 @@ function EditActivityModal({
   activity: ItineraryActivity;
   day: ItineraryOverviewDay;
   initialMode: EditMode;
+  provinceCodes: string[] | undefined;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -740,6 +768,7 @@ function EditActivityModal({
   const [end, setEnd] = useState(activity.endTime?.slice(0, 5) ?? '');
   const [keyword, setKeyword] = useState('');
   const [province, setProvince] = useState<string | null>(null);
+  const [provinceOptions, setProvinceOptions] = useState<{ code: string; name: string }[]>([]);
   const [provinceLoading, setProvinceLoading] = useState(true);
   const [provinceError, setProvinceError] = useState('');
   const [results, setResults] = useState<PlaceSummary[]>([]);
@@ -767,6 +796,13 @@ function EditActivityModal({
       .provinces()
       .then((list) => {
         if (!active) return;
+        if (provinceCodes?.length) {
+          const options = list.filter((item) => provinceCodes.includes(item.code));
+          setProvinceOptions(options);
+          if (options[0]) setProvince(options[0].code);
+          else setProvinceError('Không xác định được tỉnh/thành của chuyến đi.');
+          return;
+        }
         const destination = overview.destination.trim().toLocaleLowerCase('vi');
         const matched = list.find(
           (p) =>
@@ -785,7 +821,7 @@ function EditActivityModal({
     return () => {
       active = false;
     };
-  }, [overview.destination]);
+  }, [overview.destination, provinceCodes]);
 
   useEffect(() => {
     if (mode !== 'replace' || !province) return;
@@ -945,7 +981,7 @@ function EditActivityModal({
           {mode === 'replace' && (
             <div className="mt-6">
               <label htmlFor="replacement-search" className="text-sm font-extrabold text-[#163142]">
-                Tìm địa điểm tại {overview.destination}
+                Tìm địa điểm trong chuyến đi
               </label>
               <div className="mt-3 flex items-center gap-2 rounded-xl border border-[#DBE7E9] bg-[#F8FBFB] px-3 focus-within:ring-2 focus-within:ring-[#0891B2]/25">
                 <Icon name="search" className="text-[22px] text-[#0891B2]" />
@@ -963,6 +999,13 @@ function EditActivityModal({
                   <Icon name="check_circle" className="text-[20px]" />
                   <span>Đã chọn: {replacement.name}</span>
                 </div>
+              )}
+              {provinceOptions.length > 1 && (
+                <select aria-label="Tỉnh/thành thay địa điểm" value={province ?? ''}
+                  className="mt-2 w-full rounded-xl border border-[#DBE7E9] bg-white p-2 text-sm"
+                  onChange={(event) => { setProvince(event.target.value); setReplacement(null); }}>
+                  {provinceOptions.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
+                </select>
               )}
               {provinceError || searchError ? (
                 <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">
@@ -1199,6 +1242,7 @@ export default function ItineraryOverviewPage() {
 
   const [retryCount, setRetryCount] = useState(0);
   const [planStatus, setPlanStatus] = useState<PlanStatus | null>(null);
+  const [provinceCodes, setProvinceCodes] = useState<string[]>();
   const [editTarget, setEditTarget] = useState<{
     day: ItineraryOverviewDay;
     activity: ItineraryActivity;
@@ -1282,13 +1326,17 @@ export default function ItineraryOverviewPage() {
 
   useEffect(() => {
     setPlanStatus(null);
+    setProvinceCodes(undefined);
     setEditTarget(null);
     if (!validPlanId) return;
     let active = true;
     tripFlowApi
       .plan(planId)
       .then((plan) => {
-        if (active) setPlanStatus(plan.status);
+        if (active) {
+          setPlanStatus(plan.status);
+          setProvinceCodes(plan.recommendationOptions?.provinceCodes);
+        }
       })
       .catch(() => {
         if (active) setPlanStatus(null);
@@ -1703,7 +1751,7 @@ export default function ItineraryOverviewPage() {
               <div className="flex items-start gap-3 rounded-2xl border border-[#E2EAEA] bg-[#F5F9F9] p-4 text-xs leading-5 text-[#61757A]">
                 <Icon name="info" className="mt-0.5 shrink-0 text-[20px] text-[#0891B2]" />
                 <p>
-                  Lịch trình được sắp xếp bằng thuật toán, không phải AI. Thời gian di chuyển là ước
+                  Lịch trình được sắp xếp bằng thuật toán. Thời gian di chuyển là ước
                   lượng.{' '}
                   {canEdit && overview.status === 'ACTIVE'
                     ? 'Bạn có thể đổi giờ, thay địa điểm hoặc hoán đổi các hoạt động trước khi khởi hành.'
@@ -1756,6 +1804,7 @@ export default function ItineraryOverviewPage() {
           day={editTarget.day}
           activity={editTarget.activity}
           initialMode={editTarget.mode}
+          provinceCodes={provinceCodes}
           onClose={() => setEditTarget(null)}
           onSaved={() => {
             setEditTarget(null);
@@ -1769,6 +1818,7 @@ export default function ItineraryOverviewPage() {
         <AddActivityModal
           overview={overview}
           day={addDay}
+          provinceCodes={provinceCodes}
           onClose={() => setAddDay(null)}
           onSaved={() => {
             setAddDay(null);

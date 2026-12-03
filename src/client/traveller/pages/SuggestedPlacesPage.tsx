@@ -22,8 +22,21 @@ import PageBar from '@/client/ui/PageBar';
 
 const FLOW_STEPS = 6;
 const CURRENT_FLOW_STEP = 3;
-const PAGE_SIZE = 6;
-const CACHE_PREFIX = 'smarttravel.suggestions.cache.';
+const PAGE_SIZE = 3;
+const recommendationGroups = [
+  { id: 'places', title: 'Địa điểm' },
+  { id: 'food', title: 'Ăn uống' },
+  { id: 'lodging', title: 'Nghỉ ngơi' },
+] as const;
+
+function recommendationGroup(place: TripPlace) {
+  if (place.categoryGroup === 'fnb') return 'food';
+  if (place.categoryGroup === 'lodging') return 'lodging';
+  return 'places';
+}
+
+
+const CACHE_PREFIX = 'smarttravel.suggestions.grouped-cache.';
 const SCROLL_PREFIX = 'smarttravel.suggestions.scroll.';
 
 interface SuggestionsCache {
@@ -322,73 +335,50 @@ function PartnerCard({
   onToggle: () => void;
 }) {
   return (
-    /* Hiệu ứng thẻ Đối tác nổi nhẹ + zoom ảnh khi rê chuột */
-    <div className="group flex min-w-0 flex-col rounded-2xl border border-[#DBEAFE] bg-white p-2.5 shadow-[0_3px_9px_rgba(30,64,175,0.07)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+    <article className="min-w-0 rounded-xl border border-[#C7DEE8] bg-white p-3 shadow-sm">
       <Link
         to={`${suggestionPath(String(place.placeId))}?planId=${planId}`}
+        className="flex min-w-0 items-start gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-[#0891B2]"
         onClick={onNavigateDetail}
-        className="flex min-w-0 gap-2.5"
         aria-label={`Xem chi tiết ${place.name}`}
       >
-        <div className="h-18 w-18 shrink-0 overflow-hidden rounded-xl bg-[#DBEEF0]">
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#DBEEF0]">
           {place.coverUrl ? (
-            <img
-              src={place.coverUrl}
-              alt={place.name}
-              loading="lazy"
-              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-            />
+            <img src={place.coverUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
           ) : (
-            <div className="flex h-full items-center justify-center">
-              <Icon name="storefront" className="text-[28px] text-[#70B4BB]" />
-            </div>
+            <Icon name="storefront" className="text-[18px] text-[#0E7490]" />
           )}
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 text-[13px] font-extrabold leading-4.25 text-[#13364A]">
-            {place.name}
-          </p>
-          {place.verified && (
-            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#E8F1FF] px-2 py-0.5 text-[10px] font-bold text-[#1F5FBF]">
-              <Icon name="verified" filled className="text-[13px]" />
-              Đối tác đã xác minh
-            </span>
-          )}
-          <p className="mt-1 truncate text-[11px] text-[#72818C]">
-            {[place.categoryName, place.businessName].filter(Boolean).join(' · ')}
-          </p>
-          <p className="mt-0.5 flex items-center gap-1 text-[11px] text-[#72818C]">
-            <Icon name="star" filled className="text-[13px] text-[#E0A100]" />
-            {place.rating !== null
-              ? `${place.rating} (${place.reviewCount} đánh giá)`
-              : 'Chưa có đánh giá'}
-          </p>
-        </div>
+        </span>
+        <span className="min-w-0">
+          <span className="block break-words text-sm font-extrabold leading-tight text-[#13364A]">{place.name}</span>
+          <span className="mt-0.5 block break-words text-xs text-[#506581]">{place.businessName}</span>
+          {place.categoryName && <span className="mt-1 block text-[11px] font-semibold text-[#0E7490]">{place.categoryName}</span>}
+        </span>
       </Link>
-
       {place.address && (
-        <p className="mt-2 flex items-start gap-1 text-[11px] text-[#72818C]">
-          <Icon name="location_on" className="shrink-0 text-[14px]" />
-          <span className="line-clamp-1">{place.address}</span>
+        <p className="mt-2 flex items-start gap-1.5 text-xs leading-4 text-[#506581]">
+          <Icon name="location_on" className="shrink-0 text-[15px]" />
+          <span className="break-words">{place.address}</span>
         </p>
       )}
-
+      <p className="mt-1.5 flex items-center gap-1.5 text-xs text-[#506581]">
+        <Icon name="star" filled className="text-[15px] text-[#B77900]" />
+        {place.rating === null ? 'Chưa có đánh giá' : `${place.rating}/5 · ${place.reviewCount} đánh giá`}
+      </p>
       <button
         type="button"
         disabled={busy}
         onClick={onToggle}
         aria-pressed={selected}
-        className={`mt-2 flex h-9 items-center justify-center gap-1.5 rounded-xl px-3 text-[11px] font-extrabold transition-all active:scale-95 disabled:cursor-wait disabled:opacity-60 ${
-          selected
-            ? 'bg-[#DBEAFE] text-[#1E40AF] hover:bg-[#BFDBFE]'
-            : 'bg-[#1D4ED8] text-white hover:bg-[#1E40AF]'
+        aria-label={selected ? `Bỏ chọn ${place.name}` : `Chọn ${place.name}`}
+        className={`mt-2.5 flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold disabled:opacity-50 ${
+          selected ? 'bg-[#0E7490] text-white' : 'bg-[#E1F9FB] text-[#0E7490]'
         }`}
       >
-        <Icon name={selected ? 'check_circle' : 'add'} className="text-[17px]" />
+        <Icon name={selected ? 'check' : 'add'} className="text-[17px]" />
         {selected ? 'Đã chọn · Bỏ chọn' : 'Thêm vào kế hoạch'}
       </button>
-    </div>
+    </article>
   );
 }
 
@@ -497,20 +487,28 @@ export default function SuggestedPlacesPage() {
   const planId = Number(searchParams.get('planId') ?? '');
   const validPlanId = Number.isSafeInteger(planId) && planId > 0;
 
-  // Đồng bộ tab lọc và số trang với URL query param (?planId=...&tab=favorites&page=2)
-  const category = searchParams.get('tab') || 'all';
-  const rawPage = Number(searchParams.get('page') ?? '1');
-  const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
-
-  const updateUrlFilter = (nextTab: string, nextPage = 1) => {
+  const tab = searchParams.get('tab') ?? 'all';
+  const setTab = (value: 'all' | 'favorites') => {
     const next = new URLSearchParams(searchParams);
-    if (nextTab && nextTab !== 'all') next.set('tab', nextTab);
+    if (value === 'favorites') next.set('tab', value);
     else next.delete('tab');
-    if (nextPage > 1) next.set('page', String(nextPage));
-    else next.delete('page');
+    next.delete('page');
+    for (const group of recommendationGroups) {
+      next.delete(`${group.id}Page`);
+      next.delete(`${group.id}Category`);
+    }
     setSearchParams(next, { replace: true });
+    setActiveId(null);
   };
 
+  function updateColumn(id: (typeof recommendationGroups)[number]['id'], category: string, page: number) {
+    const next = new URLSearchParams(searchParams);
+    const hasLegacyCategory = tab !== 'all' && tab !== 'favorites';
+    if (category === 'all' && !hasLegacyCategory) next.delete(`${id}Category`);
+    else next.set(`${id}Category`, category);
+    next.set(`${id}Page`, String(page));
+    setSearchParams(next, { replace: true });
+  }
   // Khởi tạo tức thì từ sessionStorage cache (nếu có) để Back về render ngay không hiện loading
   const initialCache = useMemo(
     () => (validPlanId ? readSuggestionsCache(planId) : null),
@@ -659,7 +657,13 @@ export default function SuggestedPlacesPage() {
         const aiIds = new Set(aiPlaces.map((item) => item.placeId));
 
         const alreadySelected = selected.places.filter((item) => !aiIds.has(item.placeId));
-        const mergedPlaces = [...aiPlaces, ...alreadySelected];
+        const groupByCategory = new Map(groups.flatMap((group) =>
+          [group, ...group.subtypes].map((item) => [item.code, group.code] as const),
+        ));
+        const mergedPlaces = [...aiPlaces, ...alreadySelected].map((place) => ({
+          ...place,
+          categoryGroup: place.categoryGroup ?? groupByCategory.get(place.categoryCode ?? ''),
+        }));
         const nextSelectedIds = selected.places.map((item) => item.placeId);
         const nextFavoriteIds = favRes ? favRes.items.map((item) => item.id) : [];
 
@@ -734,82 +738,33 @@ export default function SuggestedPlacesPage() {
     [places, favoriteIds],
   );
   const topFavoritePlace = favoritePlaces[0] ?? null;
-  const hasMiddleColumn = partners.length > 0 || favoritePlaces.length > 0;
-
-  // ==========================================
-  // LỌC ĐỊA ĐIỂM THEO CATEGORY TỪ BACKEND
-  // ==========================================
-
-  const categories = useMemo(() => {
-    const grouped = new Map<string, { label: string; count: number }>();
-
-    for (const place of places) {
-      const key = place.categoryCode ?? 'uncategorized';
-
-      const previous = grouped.get(key);
-
-      grouped.set(key, {
-        label: place.categoryName ?? 'Khác',
-        count: (previous?.count ?? 0) + 1,
-      });
+  const pageGroups = useMemo(() => recommendationGroups.map((group) => {
+    const source = tab === 'favorites' ? favoritePlaces : places;
+    const all = source.filter((place) => recommendationGroup(place) === group.id);
+    const categories = new Map<string, string>();
+    for (const place of all) {
+      categories.set(place.categoryCode ?? 'uncategorized', place.categoryName ?? 'Khác');
     }
-
-    return [
-      {
-        id: 'all',
-        label: 'Tất cả',
-        count: places.length,
-      },
-      ...(favoritePlaces.length > 0
-        ? [
-            {
-              id: 'favorites',
-              label: 'Yêu thích',
-              count: favoritePlaces.length,
-            },
-          ]
-        : []),
-      ...Array.from(grouped, ([id, value]) => ({
-        id,
-        ...value,
-      })),
-    ];
-  }, [places, favoritePlaces.length]);
-
-  const visiblePlaces = useMemo(
-    () =>
-      category === 'all'
-        ? places
-        : category === 'favorites'
-          ? favoritePlaces
-          : places.filter((place) => (place.categoryCode ?? 'uncategorized') === category),
-    [places, favoritePlaces, category],
-  );
-
-  // PHÂN TRANG SAU KHI LỌC DANH MỤC
-  const totalPages = Math.max(1, Math.ceil(visiblePlaces.length / PAGE_SIZE));
-
-  const currentPage = Math.min(page, totalPages);
-
-  const pagePlaces = useMemo(
-    () => visiblePlaces.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
-    [visiblePlaces, currentPage],
-  );
-
-  const changePage = (nextPage: number) => {
-    updateUrlFilter(category, Math.max(1, Math.min(nextPage, totalPages)));
-
-    setActiveId(null);
-
-    listRef.current?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'start',
-    });
-  };
-
-  // ==========================================
-  // HIỂN THỊ BẢN ĐỒ THEO TỌA ĐỘ THẬT
-  // ==========================================
+    const requested = searchParams.get(`${group.id}Category`)
+      ?? (tab !== 'all' && tab !== 'favorites' && categories.has(tab) ? tab : 'all');
+    const category = categories.has(requested) ? requested : 'all';
+    const filtered = category === 'all'
+      ? all
+      : all.filter((place) => (place.categoryCode ?? 'uncategorized') === category);
+    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    const requestedPage = Number(searchParams.get(`${group.id}Page`) ?? searchParams.get('page') ?? '1');
+    const page = Number.isSafeInteger(requestedPage) ? Math.max(1, Math.min(requestedPage, totalPages)) : 1;
+    return {
+      ...group,
+      categories,
+      category,
+      page,
+      totalPages,
+      count: filtered.length,
+      items: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    };
+  }), [places, favoritePlaces, searchParams, tab]);
+  const pagePlaces = useMemo(() => pageGroups.flatMap((group) => group.items), [pageGroups]);
 
   const mapPlaces = useMemo(() => pagePlaces.filter(hasCoordinate), [pagePlaces]);
 
@@ -820,13 +775,13 @@ export default function SuggestedPlacesPage() {
 
         coordinate: [place.latitude, place.longitude] as [number, number],
 
-        label: String(place.aiRank ?? (currentPage - 1) * PAGE_SIZE + index + 1),
+        label: String(place.aiRank ?? index + 1),
         title: place.name,
       })),
-    [mapPlaces, currentPage],
+    [mapPlaces],
   );
 
-  const currentActive = activeId ?? mapPoints[0]?.id ?? null;
+  const currentActive = mapPoints.some((point) => point.id === activeId) ? activeId : (mapPoints[0]?.id ?? null);
 
   const focusPlace = (place: TripPlace) => {
     setActiveId(String(place.placeId));
@@ -898,7 +853,8 @@ export default function SuggestedPlacesPage() {
         title="Địa điểm dành cho chuyến đi"
         subtitle={
           plan
-            ? `${plan.destination} • ${tripDays(plan)} ngày • ${plan.groupSize} người`
+            ? `${plan.recommendationOptions && plan.recommendationOptions.provinceCodes.length > 1
+                ? `${plan.recommendationOptions.provinceCodes.length} tỉnh/thành` : plan.destination} • ${tripDays(plan)} ngày • ${plan.groupSize} người`
             : undefined
         }
         backTo={CLIENT_ROUTES.TRIPS}
@@ -975,7 +931,7 @@ export default function SuggestedPlacesPage() {
             <p className="mt-1 text-[11px] leading-5 text-[#72818C]">
               {aiSummary?.degraded
                 ? 'SmartTravel tạm thời không khả dụng; hệ thống dùng loại hình và ngân sách để xếp hạng.'
-                : 'Địa điểm được xếp hạng theo Embedding, sở thích, ngân sách và MMR.'}{' '}
+                : 'Địa điểm được xếp hạng theo mức độ phù hợp với chuyến đi.'}{' '}
               Bạn có thể thêm hoặc bỏ địa điểm.
               {aiSummary && (
                 <span className="mt-1 block font-semibold">
@@ -992,7 +948,7 @@ export default function SuggestedPlacesPage() {
               className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[12px] text-amber-800"
             >
               {aiSummary.warnings.map((warning, index) => (
-                <p key={index}>{warning}</p>
+                <p key={index}>{warning.replace(/^Dịch vụ AI tạm thời không khả dụng\. /, '')}</p>
               ))}
             </div>
           )}
@@ -1006,55 +962,32 @@ export default function SuggestedPlacesPage() {
             </div>
           )}
 
-          {/*
-            Có Yêu thích hoặc Đối tác: bản đồ | cột ưu tiên (Yêu thích + Đối tác) | danh sách gợi ý.
-            Màn vừa (lg): cột trái = bản đồ + cột ưu tiên, cột phải = danh sách gợi ý.
-          */}
-          <div
-            className={`lg:grid lg:gap-5 ${
-              hasMiddleColumn
-                ? 'lg:grid-cols-[1fr_1.15fr] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_300px_minmax(0,1.35fr)] xl:grid-rows-1'
-                : 'lg:grid-cols-[1fr_1.15fr]'
-            }`}
-          >
-            {/* BẢN ĐỒ */}
-            <div className="lg:sticky lg:top-20 lg:col-start-1 lg:row-start-1 lg:self-start">
-              <div className="relative isolate overflow-hidden rounded-[20px] bg-[#DFEDEF]">
+          <div className="grid items-start gap-4 xl:grid-cols-[minmax(210px,1fr)_minmax(0,3fr)]">
+            <aside className="min-w-0 xl:sticky xl:top-24">
+              <div className="relative isolate overflow-hidden rounded-2xl bg-[#DFEDEF]">
                 <TravelMap
                   ref={mapRef}
-                  className="h-[225px] lg:h-[480px]"
+                  className="h-[220px] xl:h-[400px]"
                   points={mapPoints}
                   activeId={currentActive}
                   onSelect={selectMarker}
                 />
-
-                <span className="pointer-events-none absolute left-3 top-3 z-[400] rounded-full bg-white px-3 py-2 text-[11px] font-bold text-[#0E7490] shadow">
-                  {mapPoints.length} địa điểm có tọa độ
+                <span className="pointer-events-none absolute left-3 top-3 z-[400] rounded-full bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#0E7490] shadow">
+                  {mapPoints.length} điểm trên bản đồ
                 </span>
-
-                {mapPoints.length === 0 && (
-                  <span className="pointer-events-none absolute bottom-3 left-3 right-3 z-[400] rounded-xl bg-white/90 px-3 py-2 text-center text-[11px] text-[#72818C]">
-                    Danh sách này chưa có địa điểm với tọa độ hợp lệ.
-                  </span>
-                )}
               </div>
-            </div>
 
-            {/* CỘT GIỮA ƯU TIÊN: Yêu thích (tối đa 1 thẻ % phù hợp cao nhất + Xem tất cả chuyển tab) xếp trên Đối tác */}
-            {hasMiddleColumn && (
-              <aside className="mt-4 space-y-3.5 lg:col-start-1 lg:row-start-2 lg:mt-0 lg:self-start xl:sticky xl:top-20 xl:col-start-2 xl:row-start-1 xl:max-h-[calc(100dvh-100px)] xl:overflow-y-auto xl:pr-0.5">
-                {/* KHỐI YÊU THÍCH TẠI THÀNH PHỐ NÀY (Khóa tối đa 1 thẻ để Đối tác bên dưới luôn lộ rõ) */}
-                {topFavoritePlace && (
-                  <section className="rounded-[20px] border border-[#FECDD3] bg-[#FFF1F2] p-3">
+              {topFavoritePlace && (
+                  <section className="mt-3 rounded-[20px] border border-[#FECDD3] bg-[#FFF1F2] p-3">
                     <p className="flex items-center gap-1.5 text-[13px] font-extrabold text-[#881337]">
                       <Icon name="favorite" filled className="text-[18px] text-[#E11D48]" />
-                      Yêu thích tại {plan.destination}
+                      Yêu thích ở điểm đến
                       <span className="ml-auto rounded-full bg-[#E11D48] px-2 py-0.5 text-[10px] font-bold text-white">
                         {favoritePlaces.length}
                       </span>
                     </p>
                     <p className="mt-1 text-[11px] leading-4 text-[#9F1239]">
-                      Địa điểm bạn đã thả tim tại {plan.destination}, kèm % phù hợp.
+                      Địa điểm bạn đã thả tim trong chuyến đi, kèm % phù hợp.
                     </p>
 
                     <div className="mt-3">
@@ -1076,7 +1009,7 @@ export default function SuggestedPlacesPage() {
                       <button
                         type="button"
                         onClick={() => {
-                          updateUrlFilter('favorites', 1);
+                          setTab('favorites');
                           setActiveId(null);
                           listRef.current?.scrollIntoView({
                             behavior: 'smooth',
@@ -1092,174 +1025,106 @@ export default function SuggestedPlacesPage() {
                   </section>
                 )}
 
-                {/* KHỐI ĐỐI TÁC ĐÃ XÁC MINH (Tông Xanh Dương nhận diện riêng) */}
-                {partners.length > 0 && (
-                  <section className="rounded-[20px] border border-[#BFDBFE] bg-[#EFF6FF] p-3">
-                    <p className="flex items-center gap-1.5 text-[13px] font-extrabold text-[#1E3A8A]">
-                      <Icon name="verified" filled className="text-[18px] text-[#1D4ED8]" />
-                      Đối tác tại {plan.destination}
-                      <span className="ml-auto rounded-full bg-[#2563EB] px-2 py-0.5 text-[10px] font-bold text-white">
-                        {partners.length}
-                      </span>
-                    </p>
-                    <p className="mt-1 text-[11px] leading-4 text-[#3B5998]">
-                      Địa điểm do doanh nghiệp đã được xác minh đăng ký. Không tính vào % phù hợp.
-                    </p>
+              {partners.length > 0 && (
+                <details open className="group mt-3 overflow-hidden rounded-2xl border border-[#C7DEE8] bg-[#F2F9FC] shadow-sm">
+                  <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-[13px] font-extrabold text-[#13364A] [&::-webkit-details-marker]:hidden">
+                    <Icon name="verified" filled className="shrink-0 text-[19px] text-[#1F5FBF]" />
+                    <span className="min-w-0 flex-1">Đối tác đã xác minh</span>
+                    <span className="rounded-full bg-white px-2 py-0.5 text-xs text-[#1F5FBF]">{partners.length}</span>
+                    <Icon name="expand_more" className="shrink-0 text-[18px] text-[#506581] transition-transform group-open:rotate-180" />
+                  </summary>
+                  <div className="grid max-h-96 gap-3 overflow-y-auto border-t border-[#DCE7F7] p-2.5">
+                    {partners.map((partner) => (
+                      <PartnerCard
+                        key={partner.placeId}
+                        place={partner}
+                        planId={planId}
+                        selected={selectedIds.has(partner.placeId)}
+                        busy={busyPlaceId !== null}
+                        onNavigateDetail={() => saveScrollPosition(planId)}
+                        onToggle={() => void togglePlace(partner)}
+                      />
+                    ))}
+                  </div>
+                </details>
+              )}
+            </aside>
 
-                    <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
-                      {partners.map((partner) => (
-                        <PartnerCard
-                          key={partner.placeId}
-                          place={partner}
+            <div ref={listRef} className="min-w-0 scroll-mt-24">
+              <nav className="mb-3 flex flex-wrap gap-2" aria-label="Danh sách gợi ý">
+                <button type="button" aria-pressed={tab !== 'favorites'} onClick={() => setTab('all')}
+                  className={`rounded-full px-3 py-2 text-xs font-bold ${tab !== 'favorites' ? 'bg-[#0E7490] text-white' : 'bg-white text-[#0E7490]'}`}>
+                  Tất cả địa điểm
+                </button>
+                {(favoritePlaces.length > 0 || tab === 'favorites') && (
+                  <button type="button" aria-pressed={tab === 'favorites'} onClick={() => setTab('favorites')}
+                    className={`rounded-full px-3 py-2 text-xs font-bold ${tab === 'favorites' ? 'bg-[#BE123C] text-white' : 'bg-[#FFF1F2] text-[#BE123C]'}`}>
+                    Yêu thích ({favoritePlaces.length})
+                  </button>
+                )}
+              </nav>
+              <div className="grid min-w-0 items-start gap-3 md:grid-cols-3">
+              {pageGroups.map((group) => (
+                <section key={group.id} className="min-w-0 rounded-2xl border border-[#E3E7F0] bg-[#F7FAFC] p-2.5">
+                  <div className="mb-2.5 flex items-center justify-between gap-2">
+                    <h3 className="min-w-0 text-sm font-extrabold text-[#13364A]">{group.title}</h3>
+                    <span className="rounded-full bg-white px-2 py-1 text-[11px] font-bold text-[#617580]">
+                      {group.count}
+                    </span>
+                  </div>
+                  <select
+                    aria-label={`Lọc ${group.title.toLowerCase()}`}
+                    value={group.category}
+                    className="mb-2.5 h-9 w-full rounded-lg border border-[#DDE6EB] bg-white px-2 text-xs text-[#13364A]"
+                    onChange={(event) => {
+                      const category = event.target.value;
+                      updateColumn(group.id, category, 1);
+                    }}
+                  >
+                    <option value="all">Tất cả loại hình</option>
+                    {Array.from(group.categories, ([code, label]) => (
+                      <option key={code} value={code}>{label}</option>
+                    ))}
+                  </select>
+                  {group.items.length === 0 ? (
+                    <p className="rounded-xl bg-white p-3 text-xs text-[#617580]">Chưa có kết quả phù hợp.</p>
+                  ) : (
+                    <div className="grid gap-2.5">
+                      {group.items.map((place, index) => (
+                        <PlaceCard
+                          key={place.placeId}
+                          place={place}
+                          index={place.aiRank !== undefined ? place.aiRank - 1 : (group.page - 1) * PAGE_SIZE + index}
                           planId={planId}
-                          selected={selectedIds.has(partner.placeId)}
+                          selected={selectedIds.has(place.placeId)}
+                          active={String(place.placeId) === currentActive}
                           busy={busyPlaceId !== null}
+                          favorite={favoriteIds.has(place.placeId)}
+                          tone={tab === 'favorites' ? 'rose' : 'teal'}
+                          onHover={() => focusPlace(place)}
                           onNavigateDetail={() => saveScrollPosition(planId)}
-                          onToggle={() => {
-                            void togglePlace(partner);
-                          }}
+                          onToggle={() => void togglePlace(place)}
                         />
                       ))}
                     </div>
-                  </section>
-                )}
-              </aside>
-            )}
-
-            {/* DANH SÁCH ĐỊA ĐIỂM — đẩy thẳng lên ngang hàng đỉnh trang với Bản đồ & Cột giữa */}
-            {/* min-w-0: hàng nút lọc dài không được kéo cột này phình ra và ép nhỏ bản đồ */}
-            <div
-              ref={listRef}
-              className={`min-w-0 scroll-mt-24 ${
-                hasMiddleColumn
-                  ? 'lg:col-start-2 lg:row-span-2 lg:row-start-1 xl:col-start-3 xl:row-span-1'
-                  : ''
-              }`}
-            >
-              {/* LỌC CATEGORY (Tông Xanh Ngọc cho Tất cả, Hồng San Hô cho Yêu thích) */}
-              <div className="sticky top-16 z-10 -mx-4 mt-3 bg-client-bg px-4 py-3 lg:mt-0 lg:pt-0">
-                <div className="flex gap-2 overflow-x-auto">
-                  {categories.map((item) => {
-                    const isFavTab = item.id === 'favorites';
-                    const isSelected = item.id === category;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          updateUrlFilter(item.id, 1);
-                          setActiveId(null);
-                        }}
-                        aria-pressed={isSelected}
-                        className={`flex shrink-0 items-center gap-1 rounded-full px-4 py-2.5 text-[12px] font-semibold transition-colors ${
-                          isFavTab
-                            ? isSelected
-                              ? 'bg-[#E11D48] text-white'
-                              : 'border border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]'
-                            : isSelected
-                              ? 'bg-[#0E7490] text-white'
-                              : 'border border-[#CFE6EA] bg-[#ECFEFF] text-[#0E7490]'
-                        }`}
-                      >
-                        {isFavTab && (
-                          <Icon
-                            name="favorite"
-                            filled
-                            className={`text-[14px] ${isSelected ? 'text-white' : 'text-[#E11D48]'}`}
-                          />
-                        )}
-                        {item.label} ({item.count})
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* CHƯA CÓ ĐỊA ĐIỂM */}
-              {visiblePlaces.length === 0 ? (
-                <div className="flex flex-col items-center rounded-2xl bg-white px-4 py-10 text-center">
-                  <Icon name="travel_explore" className="text-[35px] text-[#92B4B8]" />
-
-                  <p className="mt-2 text-[13px] font-bold text-[#13364A]">
-                    Chưa có địa điểm phù hợp
-                  </p>
-
-                  <p className="mt-1 text-[11px] leading-5 text-[#72818C]">
-                    SmartTravel chưa tìm thấy địa điểm phù hợp với kế hoạch này. khớp điểm đến và
-                    danh mục đã chọn. Bạn vẫn có thể mở danh sách địa điểm đã chọn ở nút bên trên.
-                  </p>
-                </div>
-              ) : (
-                <div
-                  className={`grid grid-cols-2 gap-2.5 ${
-                    hasMiddleColumn ? 'min-[1700px]:grid-cols-3' : 'xl:grid-cols-3'
-                  }`}
-                >
-                  {pagePlaces.map((place, index) => (
-                    <PlaceCard
-                      key={place.placeId}
-                      place={place}
-                      index={(currentPage - 1) * PAGE_SIZE + index}
-                      planId={planId}
-                      favorite={favoriteIds.has(place.placeId)}
-                      tone={category === 'favorites' ? 'rose' : 'teal'}
-                      selected={selectedIds.has(place.placeId)}
-                      active={String(place.placeId) === currentActive}
-                      busy={busyPlaceId !== null}
-                      onHover={() => focusPlace(place)}
-                      onNavigateDetail={() => saveScrollPosition(planId)}
-                      onToggle={() => {
-                        void togglePlace(place);
-                      }}
-                    />
-                  ))}
-                </div>
-              )}
-
-              {totalPages > 1 && (
-                <div className="mt-5 flex flex-wrap items-center justify-center gap-2 rounded-2xl bg-white p-3 shadow-sm">
-                  <span className="w-full text-center text-xs text-[#72818C]">
-                    Hiển thị {(currentPage - 1) * PAGE_SIZE + 1}–
-                    {Math.min(currentPage * PAGE_SIZE, visiblePlaces.length)}
-                    {' / '}
-                    {visiblePlaces.length} địa điểm
-                  </span>
-
-                  <button
-                    type="button"
-                    disabled={currentPage === 1}
-                    onClick={() => changePage(currentPage - 1)}
-                    className="rounded-lg border px-3 py-2 text-xs font-semibold text-[#0E7490] disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    Trước
-                  </button>
-
-                  {Array.from({ length: totalPages }, (_, index) => index + 1).map((number) => (
-                    <button
-                      key={number}
-                      type="button"
-                      onClick={() => changePage(number)}
-                      aria-current={number === currentPage ? 'page' : undefined}
-                      className={`h-9 w-9 rounded-lg text-xs font-bold ${
-                        number === currentPage
-                          ? 'bg-[#0E7490] text-white'
-                          : 'bg-[#F1F5F5] text-[#0E7490] hover:bg-[#DBEEF0]'
-                      }`}
-                    >
-                      {number}
-                    </button>
-                  ))}
-
-                  <button
-                    type="button"
-                    disabled={currentPage === totalPages}
-                    onClick={() => changePage(currentPage + 1)}
-                    className="rounded-lg border px-3 py-2 text-xs font-semibold text-[#0E7490] disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    Sau
-                  </button>
-                </div>
-              )}
+                  )}
+                  {group.totalPages > 1 && (
+                    <nav aria-label={`Phân trang ${group.title.toLowerCase()}`}
+                      className="mt-2.5 flex items-center justify-between gap-1 rounded-lg bg-white p-1 text-xs text-[#506581]">
+                      <button type="button" aria-label={`Trang trước: ${group.title}`}
+                        disabled={group.page <= 1}
+                        className="rounded-md px-2 py-1.5 font-bold text-[#0E7490] hover:bg-[#E1F9FB] disabled:opacity-40"
+                        onClick={() => updateColumn(group.id, group.category, group.page - 1)}>‹</button>
+                      <span>Trang {group.page}/{group.totalPages}</span>
+                      <button type="button" aria-label={`Trang sau: ${group.title}`}
+                        disabled={group.page >= group.totalPages}
+                        className="rounded-md px-2 py-1.5 font-bold text-[#0E7490] hover:bg-[#E1F9FB] disabled:opacity-40"
+                        onClick={() => updateColumn(group.id, group.category, group.page + 1)}>›</button>
+                    </nav>
+                  )}
+                </section>
+              ))}
+            </div>
             </div>
           </div>
 

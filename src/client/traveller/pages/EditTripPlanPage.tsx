@@ -27,6 +27,7 @@ const labelClass = 'mb-1 block text-[12px] font-semibold text-[#72818C]';
 interface FormState {
   title: string;
   destination: string;
+  provinceCodes: string[];
   startDate: string;
   endDate: string;
   budget: string;
@@ -49,6 +50,7 @@ function toForm(plan: TravelPlanResponse, groups: CategoryGroup[]): FormState {
   return {
     title: plan.title,
     destination: plan.destination,
+    provinceCodes: plan.recommendationOptions?.provinceCodes ?? [],
     startDate: plan.startDate,
     endDate: plan.endDate,
     budget: plan.budget === null || plan.budget === undefined ? '' : String(plan.budget),
@@ -193,7 +195,11 @@ export default function EditTripPlanPage() {
     const title = form.title.trim();
     if (!title) return setError('Hãy nhập tên kế hoạch.');
     if (title.length > 255) return setError('Tên kế hoạch tối đa 255 ký tự.');
-    if (!form.destination) return setError('Hãy chọn điểm đến.');
+    const options = plan.recommendationOptions;
+    const firstProvince = provinces.find((item) => item.code === form.provinceCodes[0]);
+    if (options ? form.provinceCodes.length === 0 : !form.destination) {
+      return setError('Hãy chọn điểm đến.');
+    }
     if (!form.startDate || !form.endDate) return setError('Hãy chọn ngày đi và ngày về.');
     if (form.endDate < form.startDate) {
       return setError('Ngày về phải bằng hoặc sau ngày đi.');
@@ -214,7 +220,8 @@ export default function EditTripPlanPage() {
     try {
       const saved = await tripFlowApi.updatePlan(plan.planId, {
         title,
-        destination: form.destination,
+        destination: firstProvince?.name ?? form.destination,
+        recommendationOptions: options ? { ...options, provinceCodes: form.provinceCodes } : undefined,
         startDate: form.startDate,
         endDate: form.endDate,
         budget,
@@ -284,6 +291,26 @@ export default function EditTripPlanPage() {
             hasItinerary ? 'Đã khóa vì kế hoạch có lịch trình' : 'Tỉnh/thành, ngày đi và ngày về'
           }
         >
+          {plan.recommendationOptions ? (
+            <fieldset disabled={hasItinerary}>
+              <legend className={labelClass}>Tỉnh/thành trong chuyến đi</legend>
+              <select aria-label="Thêm tỉnh/thành" value="" className={inputClass}
+                onChange={(event) => update('provinceCodes', [...form.provinceCodes, event.target.value])}>
+                <option value="" disabled>Thêm tỉnh/thành</option>
+                {provinces.filter((item) => !form.provinceCodes.includes(item.code)).map((item) => (
+                  <option key={item.code} value={item.code}>{item.name}</option>
+                ))}
+              </select>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {form.provinceCodes.map((code) => (
+                  <button key={code} type="button" className="rounded-full bg-[#E1F9FB] px-3 py-1.5 text-xs font-bold text-[#0E7490]"
+                    onClick={() => update('provinceCodes', form.provinceCodes.filter((item) => item !== code))}>
+                    {provinces.find((item) => item.code === code)?.name ?? code}{hasItinerary ? '' : ' ×'}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          ) : <>
           <label htmlFor="plan-destination" className={labelClass}>
             Điểm đến
           </label>
@@ -300,6 +327,7 @@ export default function EditTripPlanPage() {
               </option>
             ))}
           </select>
+          </>}
 
           <div className="mt-3 grid grid-cols-2 gap-2">
             <div>

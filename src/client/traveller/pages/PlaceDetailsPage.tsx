@@ -514,7 +514,7 @@ export default function PlaceDetailsPage() {
   };
 
   const share = async () => {
-    const text = `${place.name} - ${place.address ?? ''}\nKhám phá cùng SmartTravel Vietnam AI ✨`;
+    const text = `${place.name} - ${place.address ?? ''}\nKhám phá cùng SmartTravel Vietnam ✨`;
     try {
       if (navigator.share) await navigator.share({ title: place.name, text });
       else {

@@ -228,7 +228,7 @@ export default function EditProfilePage() {
             <Icon name="auto_awesome" className="text-[22px]" />
           </span>
           <p className="flex-1 text-[12px] leading-[18px] text-[#526C83]">
-            Thông tin hồ sơ giúp AI thiết kế lộ trình cá nhân hóa chính xác hơn theo phong cách của
+            Thông tin hồ sơ giúp hệ thống gợi ý chuyến đi phù hợp hơn với phong cách của
             bạn.
           </p>
         </div>

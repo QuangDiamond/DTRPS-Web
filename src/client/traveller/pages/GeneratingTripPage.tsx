@@ -191,7 +191,9 @@ const openSuggestions = () => {
             : 'Đang chuẩn bị hành trình hoàn hảo...'}
       </h1>
       <p className="mt-2 text-center text-[12px] leading-5 text-[#72818C]">
-        {plan ? (
+        {error ? (
+          'Kế hoạch đã lưu nếu bước xác nhận bên dưới đã hoàn tất. Bạn có thể thử tải lại danh sách.'
+        ) : plan ? (
           <>
             Đang chuẩn bị danh sách địa điểm phù hợp với sở thích của bạn tại{' '}
             <b className="text-[#0891B2]">{plan.destination}</b>.
@@ -326,10 +328,10 @@ const openSuggestions = () => {
 Lịch trình sẽ được tạo sau khi bạn chọn địa điểm.
       </p>
 
-      <button
+      {!error && <button
         type="button"
         onClick={openSuggestions}
-        disabled={!finished || Boolean(error)}
+        disabled={!finished}
         className={`mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-full text-[14px] font-bold ${
           finished
             ? 'bg-[#0E7490] text-white hover:bg-client-primary'
@@ -338,7 +340,7 @@ Lịch trình sẽ được tạo sau khi bạn chọn địa điểm.
       >
         <Icon name={finished ? 'travel_explore' : 'schedule'} className="text-[18px]" />
         {finished ? 'Xem địa điểm gợi ý' : 'Đang chuẩn bị danh sách địa điểm...'}
-      </button>
+      </button>}
 
       <button
         type="button"

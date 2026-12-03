@@ -17,7 +17,7 @@ export default defineConfig({
             return 'react';
           }
           if (/\/node_modules\/(i18next|react-i18next)\//.test(path)) return 'i18n';
-          if (path.includes('/src/locales/')) return 'locales';
+          if (path.includes('/src/admin/locales/')) return 'locales';
           return undefined;
         },
       },

@@ -111,9 +111,9 @@ function ActivityCard({
           <span className="flex items-center gap-1 text-[14px] font-extrabold text-[#0891B2]">
             <Icon name="schedule" className="text-[17px]" />
 
-            {formatTime(activity.startTime)}
-            {' – '}
-            {formatTime(activity.endTime)}
+            {activity.startTime && activity.endTime
+              ? `${formatTime(activity.startTime)} – ${formatTime(activity.endTime)}`
+              : 'Chưa có khung giờ phù hợp'}
           </span>
 
           {duration && (
@@ -166,24 +166,63 @@ function ActivityCard({
         {/* THỜI GIAN DI CHUYỂN */}
 
         {travelTime !== null && travelTime > 0 && (
-          <p className="mt-3 flex items-center gap-2 rounded-xl bg-[#F4F7FB] px-3 py-2 text-[11px] leading-5 text-[#617388]">
-            <Icon name="directions_car" className="shrink-0 text-[17px]" />
+          <div
+            className={`mt-3 flex items-start gap-2 rounded-xl px-3 py-2 text-[11px] leading-5 ${
+              travelTime > 60
+                ? 'border border-amber-200 bg-amber-50 text-amber-800'
+                : 'bg-[#F4F7FB] text-[#617388]'
+            }`}
+          >
+            <Icon
+              name={travelTime > 60 ? 'warning' : 'directions_car'}
+              className="shrink-0 text-[17px]"
+            />
 
-            <span>
-              Thời gian di chuyển ước tính: <strong>{travelTime} phút</strong>
-              {activity.transportModeName ? ` · ${activity.transportModeName}` : ''}
-            </span>
-          </p>
+            <div>
+              <p>
+                Thời gian di chuyển dự kiến:{' '}
+                <strong>{travelTime} phút</strong>
+
+                {activity.transportModeName
+                  ? ` · ${activity.transportModeName}`
+                  : ''}
+              </p>
+
+              {travelTime > 60 && (
+                <p className="mt-1 font-semibold">
+                  Chặng di chuyển dài. Hãy cân nhắc điều chỉnh
+                  thứ tự địa điểm.
+                </p>
+              )}
+            </div>
+          </div>
         )}
 
         {/* GHI CHÚ */}
 
         {activity.notes && (
-          <p className="mt-2 flex items-start gap-2 rounded-xl bg-[#F0FAFB] px-3 py-2.5 text-[11px] leading-5 text-[#4B6C74]">
-            <Icon name="info" className="shrink-0 text-[17px]" />
+          <div
+            className={`mt-2 flex items-start gap-2 rounded-xl px-3 py-2.5 text-[11px] leading-5 ${
+              activity.notes.includes('[Cảnh báo lịch trình]')
+                ? 'border border-amber-200 bg-amber-50 text-amber-800'
+                : 'bg-[#F0FAFB] text-[#4B6C74]'
+            }`}
+          >
+            <Icon
+              name={
+                activity.notes.includes('[Cảnh báo lịch trình]')
+                  ? 'warning'
+                  : 'info'
+              }
+              className="shrink-0 text-[17px]"
+            />
 
-            <span>{activity.notes}</span>
-          </p>
+            <span className="whitespace-pre-line">
+      {activity.notes
+        .replace('[Cảnh báo lịch trình]', '')
+        .trim()}
+    </span>
+          </div>
         )}
 
         {/* TRẠNG THÁI THỰC TẾ */}
@@ -636,7 +675,22 @@ export default function ItineraryDetailPage() {
             </div>
 
             {currentDay.notes && (
-              <p className="mt-3 text-[12px] leading-5 text-[#506775]">{currentDay.notes}</p>
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">
+                <Icon
+                  name="warning"
+                  className="shrink-0 text-[20px] text-amber-600"
+                />
+
+                <div>
+                  <p className="font-bold">
+                    Lưu ý về lịch trình
+                  </p>
+
+                  <p className="mt-1 whitespace-pre-line">
+                    {currentDay.notes}
+                  </p>
+                </div>
+              </div>
             )}
           </div>
 

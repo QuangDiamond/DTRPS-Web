@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Link,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom';
 import { Icon } from '@/shared/components';
 import { clientRequest, ClientApiError, errorMessage } from '@/client/api/http';
 import {
@@ -15,6 +19,9 @@ import { referenceApi } from '@/client/api/referenceApi';
 import type { PlaceSummary } from '@/client/api/types';
 import { CLIENT_ROUTES, itineraryDayPath, liveMapPath } from '@/client/routePaths';
 import { useClientAuth } from '@/client/auth/clientAuthContext';
+import DailyItineraryMap from '@/client/traveller/components/DailyItineraryMap';
+
+import type { GoongVehicle } from '@/client/api/tripFlowApi';
 
 import PageBar from '@/client/ui/PageBar';
 import { ConfirmDialog, NoticeToast } from '@/client/ui/Overlay';
@@ -25,6 +32,31 @@ import WeatherForecastStrip from '@/client/traveller/components/WeatherForecastS
 
 /** Thời gian chờ trước khi tự hiện modal đánh giá chuyến đi */
 const FEEDBACK_PROMPT_DELAY_MS = 1_000;
+// Đồng bộ với ngưỡng cảnh báo của Backend.
+const FAR_TRAVEL_MINUTES = 60;
+const DAILY_TRAVEL_WARNING = 120;
+
+function formatTravelDuration(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const remaining = minutes % 60;
+
+  if (hours === 0) {
+    return `${remaining} phút`;
+  }
+
+  return remaining === 0
+    ? `${hours} giờ`
+    : `${hours} giờ ${remaining} phút`;
+}
+function formatTravelDistance(meters: number) {
+  if (meters < 1000) {
+    return `${Math.round(meters)} m`;
+  }
+
+  return `${(meters / 1000).toLocaleString('vi-VN', {
+    maximumFractionDigits: 1,
+  })} km`;
+}
 
 const currencyFormatter = new Intl.NumberFormat('vi-VN', {
   maximumFractionDigits: 0,
@@ -186,6 +218,7 @@ function DayCard({
   day,
   planId,
   currency,
+  vehicle,
   dayExecutionStatus,
   starting,
   canStart,
@@ -197,6 +230,7 @@ function DayCard({
   day: ItineraryOverviewDay;
   planId: number;
   currency: string;
+  vehicle?: GoongVehicle | null;
   dayExecutionStatus?: string;
   starting?: boolean;
   canStart?: boolean;
@@ -206,11 +240,44 @@ function DayCard({
   onAdd?: () => void;
 }) {
   const activities = [...day.activities].sort((a, b) => a.itemOrder - b.itemOrder);
+  const totalTravelMinutes = activities.reduce(
+    (sum, activity) =>
+      sum + (activity.travelTimeMinutes ?? 0),
+    0,
+  );
+
+  const travelLegs = activities.slice(1);
+
+  const hasCompleteDistance = travelLegs.every(
+    (activity) => activity.travelDistanceMeters != null,
+  );
+
+  const totalTravelDistanceMeters = travelLegs.reduce(
+    (sum, activity) =>
+      sum + (activity.travelDistanceMeters ?? 0),
+    0,
+  );
+
+  const longTravelCount = activities.filter(
+    (activity) =>
+      (activity.travelTimeMinutes ?? 0) > FAR_TRAVEL_MINUTES,
+  ).length;
+
+  const unscheduledCount = activities.filter(
+    (activity) =>
+      !activity.startTime || !activity.endTime,
+  ).length;
+
+  const hasDailyWarning =
+    totalTravelMinutes > DAILY_TRAVEL_WARNING ||
+    longTravelCount > 0 ||
+    unscheduledCount > 0 ||
+    Boolean(day.notes);
   const detailUrl = `${itineraryDayPath(day.dayNumber)}?planId=${planId}`;
   return (
     <section
       id={`itinerary-day-${day.dayId}`}
-      className="scroll-mt-24 overflow-hidden rounded-[24px] border border-[#E2EAEA] bg-white shadow-[0_6px_26px_rgba(8,47,73,0.04)]"
+      className="scroll-mt-24 rounded-[24px] border border-[#E2EAEA] bg-white shadow-[0_6px_26px_rgba(8,47,73,0.04)]"
     >
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E9EFEF] px-5 py-5 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
@@ -229,6 +296,31 @@ function DayCard({
             <p className="mt-1 text-xs text-[#61757A]">
               {formatDate(day.visitDate)} · {activities.length} hoạt động
             </p>
+
+            <p
+              className={`mt-1 flex items-center gap-1 text-xs font-semibold ${
+                totalTravelMinutes > DAILY_TRAVEL_WARNING
+                  ? 'text-amber-700'
+                  : 'text-[#0891B2]'
+              }`}
+            >
+              <Icon
+                name="directions_car"
+                className="text-[16px]"
+              />
+
+              Di chuyển dự kiến:{' '}
+              {formatTravelDuration(totalTravelMinutes)}
+
+              {hasCompleteDistance && travelLegs.length > 0 && (
+                <>
+                  {' · '}
+                  {formatTravelDistance(totalTravelDistanceMeters)}
+                </>
+              )}
+
+            </p>
+
           </div>
         </div>
         <div className="text-right">
@@ -238,10 +330,65 @@ function DayCard({
           </p>
         </div>
       </header>
-      {day.notes && (
-        <p className="mx-5 mt-4 rounded-xl bg-[#F5F8F8] p-3 text-xs leading-5 text-[#506775] sm:mx-6">
-          {day.notes}
-        </p>
+      {hasDailyWarning && (
+        <div
+          role="status"
+          className="mx-5 mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:mx-6"
+        >
+          <div className="flex items-start gap-2">
+            <Icon
+              name="warning"
+              className="mt-0.5 shrink-0 text-[22px] text-amber-600"
+            />
+
+            <div className="min-w-0 flex-1">
+              <h4 className="text-sm font-extrabold text-amber-900">
+                Lưu ý về lịch trình ngày {day.dayNumber}
+              </h4>
+
+              <div className="mt-2 space-y-2 text-xs leading-5 text-amber-800">
+
+                {!day.notes &&
+                  totalTravelMinutes > DAILY_TRAVEL_WARNING && (
+                    <p>
+                      Tổng thời gian di chuyển dự kiến là{' '}
+                      <strong>
+                        {formatTravelDuration(totalTravelMinutes)}
+                      </strong>
+                      . Bạn nên cân nhắc chuyển các địa điểm xa
+                      sang ngày khác.
+                    </p>
+                  )}
+
+                {longTravelCount > 0 && (
+                  <p>
+                    Có {longTravelCount} chặng di chuyển dài
+                    hơn {FAR_TRAVEL_MINUTES} phút.
+                  </p>
+                )}
+
+                {!day.notes && unscheduledCount > 0 && (
+                  <p>
+                    Có {unscheduledCount} địa điểm chưa có khung
+                    giờ phù hợp. Hãy sử dụng chức năng đổi giờ
+                    hoặc hoán đổi hoạt động để điều chỉnh.
+                  </p>
+                )}
+
+                {day.notes && (
+                  <p className="whitespace-pre-line">
+                    {day.notes}
+                  </p>
+                )}
+
+              </div>
+
+              <p className="mt-3 border-t border-amber-200 pt-2 text-xs font-medium text-amber-700">
+                Bạn vẫn có thể sử dụng hoặc chỉnh sửa lịch trình này.
+              </p>
+            </div>
+          </div>
+        </div>
       )}
       {activities.length === 0 ? (
         <div className="flex flex-col items-center gap-2 px-5 py-10 text-center">
@@ -250,11 +397,14 @@ function DayCard({
           <p className="text-xs text-[#61757A]">Ngày này chưa được sắp xếp địa điểm.</p>
         </div>
       ) : (
-        <ol className="px-4 py-5 sm:px-6">
+        <div className="grid items-start gap-4 p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_minmax(300px,42%)]">
+
+          <ol className="order-2 min-w-0 xl:order-1">
           {activities.map((activity, index) => (
             <li
               key={activity.itemId}
-              className="group/step relative flex gap-3 pb-5 last:pb-0 sm:gap-4"
+              id={`itinerary-activity-${activity.itemId}`}
+              className="group/step relative flex scroll-mt-28 gap-3 pb-5 last:pb-0 sm:gap-4"
             >
               {index < activities.length - 1 && (
                 <span
@@ -267,22 +417,81 @@ function DayCard({
                 {index + 1}
               </span>
               <div className="min-w-0 flex-1">
-                {activity.travelTimeMinutes != null && activity.travelTimeMinutes > 0 && (
-                  <p className="mb-2 flex flex-wrap items-center gap-1.5 text-xs text-[#61757A]">
-                    <Icon name="directions_car" className="text-[17px] text-[#0891B2]" />
-                    <span>
-                      Di chuyển ước tính · {activity.travelTimeMinutes} phút
-                      {activity.transportModeName ? ` · ${activity.transportModeName}` : ''}
-                    </span>
-                  </p>
-                )}
+                {activity.travelTimeMinutes != null &&
+                  activity.travelTimeMinutes > 0 && (
+                    <div
+                      className={`mb-3 flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 text-xs ${
+                        activity.travelTimeMinutes > FAR_TRAVEL_MINUTES
+                          ? 'border border-amber-200 bg-amber-50 text-amber-800'
+                          : 'text-[#61757A]'
+                      }`}
+                    >
+                      <Icon
+                        name={
+                          activity.travelTimeMinutes > FAR_TRAVEL_MINUTES
+                            ? 'warning'
+                            : 'directions_car'
+                        }
+                        className={`text-[18px] ${
+                          activity.travelTimeMinutes > FAR_TRAVEL_MINUTES
+                            ? 'text-amber-600'
+                            : 'text-[#0891B2]'
+                        }`}
+                      />
+
+                      <span>
+  Di chuyển dự kiến ·{' '}
+
+                        <strong>
+    {formatTravelDuration(activity.travelTimeMinutes)}
+  </strong>
+
+                        {activity.travelDistanceMeters != null && (
+                          <>
+                            {' · '}
+                            <strong>
+                              {formatTravelDistance(
+                                activity.travelDistanceMeters
+                              )}
+                            </strong>
+                          </>
+                        )}
+
+                        {activity.transportModeName
+                          ? ` · ${activity.transportModeName}`
+                          : ''}
+</span>
+
+                      {activity.travelTimeMinutes > FAR_TRAVEL_MINUTES && (
+                        <span className="rounded-md bg-amber-100 px-2 py-1 font-bold text-amber-800">
+          Chặng di chuyển dài
+        </span>
+                      )}
+                    </div>
+                  )}
                 {/* Thẻ hoạt động có hiệu ứng nâng nhẹ + ảnh địa điểm zoom mượt khi hover */}
                 <div className="rounded-2xl border border-[#E5EDED] bg-[#FCFDFD] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#9FD4DB] hover:bg-white hover:shadow-[0_10px_24px_rgba(8,47,73,0.07)] sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#E8F4F6] px-2.5 py-1.5 text-xs font-bold tabular-nums text-[#0E7490]">
-                      <Icon name="schedule" className="text-[16px]" />
-                      {formatTime(activity.startTime)} – {formatTime(activity.endTime)}
-                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold tabular-nums ${
+                        !activity.startTime || !activity.endTime
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-[#E8F4F6] text-[#0E7490]'
+                      }`}
+                    >
+  <Icon
+    name={
+      !activity.startTime || !activity.endTime
+        ? 'warning'
+        : 'schedule'
+    }
+    className="text-[16px]"
+  />
+
+                      {activity.startTime && activity.endTime
+                        ? `${formatTime(activity.startTime)} – ${formatTime(activity.endTime)}`
+                        : 'Chưa có khung giờ phù hợp'}
+</span>
                     <span className="text-xs font-bold text-[#163142]">
                       {formatMoney(activity.estimatedCost, currency)}
                     </span>
@@ -319,9 +528,28 @@ function DayCard({
                     </div>
                   </div>
                   {activity.notes && (
-                    <p className="mt-3 rounded-lg bg-[#F0F5F5] p-3 text-xs leading-5 text-[#506775]">
-                      {activity.notes}
-                    </p>
+                    <div
+                      className={`mt-3 flex items-start gap-2 rounded-xl p-3 text-xs leading-5 ${
+                        activity.notes.includes('[Cảnh báo lịch trình]')
+                          ? 'border border-amber-200 bg-amber-50 text-amber-800'
+                          : 'bg-[#F0F5F5] text-[#506775]'
+                      }`}
+                    >
+                      <Icon
+                        name={
+                          activity.notes.includes('[Cảnh báo lịch trình]')
+                            ? 'warning'
+                            : 'info'
+                        }
+                        className="mt-0.5 shrink-0 text-[18px]"
+                      />
+
+                      <p className="whitespace-pre-line">
+                        {activity.notes
+                          .replace('[Cảnh báo lịch trình]', '')
+                          .trim()}
+                      </p>
+                    </div>
                   )}
                   {onEdit && activity.status === 'PLANNED' && (
                     <div className="mt-4 flex flex-wrap gap-2 border-t border-[#E5EDED] pt-3">
@@ -348,8 +576,21 @@ function DayCard({
               </div>
             </li>
           ))}
-        </ol>
+          </ol>
+
+          {/* Bản đồ riêng của từng ngày */}
+          {/* Bản đồ riêng của từng ngày - trượt theo khi cuộn */}
+          <div className="order-1 min-w-0 self-start xl:sticky xl:top-24 xl:order-2">
+            <DailyItineraryMap
+              dayNumber={day.dayNumber}
+              activities={day.activities}
+              vehicle={vehicle}
+            />
+          </div>
+
+        </div>
       )}
+
       <footer className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#E9EFEF] px-5 py-3 sm:px-6">
         {/* Nút thêm địa điểm trực tiếp vào ngày này (chỉ hiện khi kế hoạch còn quyền chỉnh sửa) */}
         {onAdd ? (
@@ -883,6 +1124,7 @@ function EditActivityModal({
         `/travel-plans/${overview.planId}/itineraries/active/edit-activity`,
         {
           method: 'PUT',
+          timeoutMs: 60_000,
           body: {
             itineraryId: overview.itineraryId,
             itemId: activity.itemId,
@@ -1218,13 +1460,7 @@ export default function ItineraryOverviewPage() {
   const [searchParams] = useSearchParams();
 
   // Cảnh báo trả về khi vừa tạo lịch trình (truyền từ màn Địa điểm đã chọn qua navigation state).
-  const location = useLocation();
-  const [creationWarnings, setCreationWarnings] = useState<string[]>(() => {
-    const state = location.state as { itineraryWarnings?: unknown } | null;
-    return Array.isArray(state?.itineraryWarnings)
-      ? state.itineraryWarnings.filter((w): w is string => typeof w === 'string')
-      : [];
-  });
+
 
   const rawPlanId = searchParams.get('planId');
 
@@ -1243,6 +1479,10 @@ export default function ItineraryOverviewPage() {
   const [retryCount, setRetryCount] = useState(0);
   const [planStatus, setPlanStatus] = useState<PlanStatus | null>(null);
   const [provinceCodes, setProvinceCodes] = useState<string[]>();
+  const [routeVehicle, setRouteVehicle] =
+    useState<GoongVehicle | null | undefined>(
+      undefined,
+    );
   const [editTarget, setEditTarget] = useState<{
     day: ItineraryOverviewDay;
     activity: ItineraryActivity;
@@ -1327,6 +1567,7 @@ export default function ItineraryOverviewPage() {
   useEffect(() => {
     setPlanStatus(null);
     setProvinceCodes(undefined);
+    setRouteVehicle(undefined);
     setEditTarget(null);
     if (!validPlanId) return;
     let active = true;
@@ -1335,7 +1576,39 @@ export default function ItineraryOverviewPage() {
       .then((plan) => {
         if (active) {
           setPlanStatus(plan.status);
-          setProvinceCodes(plan.recommendationOptions?.provinceCodes);
+
+          setProvinceCodes(
+            plan.recommendationOptions?.provinceCodes,
+          );
+
+          const options = plan.recommendationOptions;
+
+          const selectedTransports =
+            options?.transports ??
+            (options?.transport
+              ? [options.transport]
+              : []);
+
+          const supportedTransport =
+            selectedTransports.find(
+              (transport) =>
+                transport === 'car' ||
+                transport === 'motorbike',
+            );
+
+          const transport =
+            supportedTransport ??
+            selectedTransports[0] ??
+            'car';
+
+          const vehicle: GoongVehicle | null =
+            transport === 'motorbike'
+              ? 'bike'
+              : transport === 'car'
+                ? 'car'
+                : null;
+
+          setRouteVehicle(vehicle);
         }
       })
       .catch(() => {
@@ -1462,7 +1735,50 @@ export default function ItineraryOverviewPage() {
     () => days.reduce((sum, day) => sum + day.activities.length, 0),
     [days],
   );
+  const itineraryIssues = useMemo(() => {
+    const activities = days.flatMap(
+      (day) => day.activities,
+    );
 
+    return {
+      longLegs: activities.filter(
+        (activity) =>
+          (activity.travelTimeMinutes ?? 0) >
+          FAR_TRAVEL_MINUTES,
+      ).length,
+
+      unscheduled: activities.filter(
+        (activity) =>
+          !activity.startTime || !activity.endTime,
+      ).length,
+
+      heavyTravelDays: days.filter(
+        (day) =>
+          day.activities.reduce(
+            (sum, activity) =>
+              sum + (activity.travelTimeMinutes ?? 0),
+            0,
+          ) > DAILY_TRAVEL_WARNING,
+      ).length,
+
+      warningDays: days.filter(
+        (day) =>
+          Boolean(day.notes) ||
+          day.activities.some(
+            (activity) =>
+              activity.notes?.includes(
+                '[Cảnh báo lịch trình]',
+              ),
+          ),
+      ).length,
+    };
+  }, [days]);
+
+  const hasItineraryIssues =
+    itineraryIssues.longLegs > 0 ||
+    itineraryIssues.unscheduled > 0 ||
+    itineraryIssues.heavyTravelDays > 0 ||
+    itineraryIssues.warningDays > 0;
   const totalCost = overview?.totalEstimatedCost ?? 0;
 
   const budget = overview?.budget;
@@ -1489,27 +1805,63 @@ export default function ItineraryOverviewPage() {
       />
 
       {/* CẢNH BÁO KHI TẠO LỊCH TRÌNH: không chặn, chỉ nhắc người dùng kiểm tra lại */}
-      {creationWarnings.length > 0 && (
-        <div
+      {overview && hasItineraryIssues && (
+        <section
           role="status"
-          className="mb-4 flex items-start gap-3 rounded-[20px] border border-amber-200 bg-amber-50 p-4 text-[13px] text-amber-900"
+          className="mb-4 rounded-[20px] border border-amber-200 bg-amber-50 p-4 sm:p-5"
         >
-          <Icon name="warning" className="mt-0.5 text-[20px] text-amber-600" />
-          <div className="min-w-0 flex-1 space-y-1">
-            <p className="font-extrabold">Lịch trình đã được tạo, nhưng có vài điểm cần lưu ý</p>
-            {creationWarnings.map((warning, index) => (
-              <p key={index}>{warning}</p>
-            ))}
+          <div className="flex items-start gap-3">
+            <Icon
+              name="warning"
+              className="mt-0.5 shrink-0 text-[25px] text-amber-600"
+            />
+
+            <div className="min-w-0 flex-1">
+              <h3 className="text-base font-extrabold text-amber-900">
+                Lịch trình có một số điểm cần lưu ý
+              </h3>
+
+              <div className="mt-3 space-y-2 text-sm text-amber-800">
+
+                {itineraryIssues.longLegs > 0 && (
+                  <p>
+                    • {itineraryIssues.longLegs} chặng di chuyển
+                    dài hơn 60 phút.
+                  </p>
+                )}
+
+                {itineraryIssues.heavyTravelDays > 0 && (
+                  <p>
+                    • {itineraryIssues.heavyTravelDays} ngày có
+                    tổng thời gian di chuyển trên 2 giờ.
+                  </p>
+                )}
+
+                {itineraryIssues.unscheduled > 0 && (
+                  <p>
+                    • {itineraryIssues.unscheduled} địa điểm chưa
+                    có khung giờ phù hợp.
+                  </p>
+                )}
+
+                {itineraryIssues.warningDays > 0 && (
+                  <p>
+                    • Có lưu ý về lịch trình tại{' '}
+                    {itineraryIssues.warningDays} ngày.
+                    Vui lòng xem chi tiết bên dưới.
+                  </p>
+                )}
+
+              </div>
+
+              <p className="mt-3 text-xs leading-5 text-amber-700">
+                Hệ thống vẫn giữ toàn bộ địa điểm đã chọn.
+                Bạn có thể điều chỉnh lịch trình để chuyến đi
+                thuận tiện hơn.
+              </p>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setCreationWarnings([])}
-            aria-label="Đóng cảnh báo"
-            className="rounded-full p-1 text-amber-700 hover:bg-amber-100"
-          >
-            <Icon name="close" className="text-[18px]" />
-          </button>
-        </div>
+        </section>
       )}
 
       {/* ĐANG TẢI */}
@@ -1679,6 +2031,7 @@ export default function ItineraryOverviewPage() {
                       day={day}
                       planId={overview.planId}
                       currency={currency}
+                      vehicle={routeVehicle}
                       dayExecutionStatus={dayStatuses[day.dayNumber]}
                       starting={startingDay === day.dayNumber}
                       canStart={canStartTrip && overview.status === 'ACTIVE'}

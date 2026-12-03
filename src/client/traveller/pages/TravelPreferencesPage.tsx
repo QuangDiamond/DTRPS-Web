@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import { errorMessage } from '@/client/api/http';
 import { referenceApi } from '@/client/api/referenceApi';
 import type { TravelPreferences } from '@/client/api/types';

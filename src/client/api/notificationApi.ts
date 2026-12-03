@@ -3,7 +3,7 @@ import type {
   AppNotification,
   NotificationPageResult,
   NotificationQuery,
-} from '@/utils/useNotificationCenter';
+} from '@/shared/utils/useNotificationCenter';
 
 /** Thông báo của người dùng đang đăng nhập (du khách / đối tác) */
 export const notificationApi = {

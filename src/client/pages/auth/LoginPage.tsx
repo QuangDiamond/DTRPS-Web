@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Icon } from '@/components/common';
-import SessionEndedBanner from '@/components/common/SessionEndedBanner';
+import { Icon } from '@/shared/components';
+import SessionEndedBanner from '@/shared/components/SessionEndedBanner';
 import type { AuthPortal } from '@/client/api/authApi';
 import { ClientApiError, errorMessage } from '@/client/api/http';
 import { useClientAuth } from '@/client/auth/clientAuthContext';
@@ -15,7 +15,7 @@ import { PrimaryButton } from '@/client/ui/Buttons';
 import Field from '@/client/ui/Field';
 import { routeNotice } from '@/client/ui/useNotice';
 import { isValidEmail } from '@/client/utils/validation';
-import type { SessionEndReason } from '@/utils/sessionEnd';
+import type { SessionEndReason } from '@/shared/utils/sessionEnd';
 
 /** Trang được mở trước khi bị chuyển về đăng nhập (guard gửi kèm) — chỉ nhận trang thuộc đúng cổng */
 function redirectTarget(state: unknown, partner: boolean): string {

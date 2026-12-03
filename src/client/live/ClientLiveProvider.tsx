@@ -1,12 +1,12 @@
 import { type ReactNode, useContext, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import LiveToastStack from '@/components/common/LiveToastStack';
+import LiveToastStack from '@/shared/components/LiveToastStack';
 import { currentAccessToken } from '@/client/api/http';
 import { notificationApi } from '@/client/api/notificationApi';
 import { PartnerProfileContext } from '@/client/partner/partnerProfileContext';
 import { shouldAlertForType, useClientSettings } from '@/client/traveller/clientSettings';
-import { API_URL } from '@/services/config';
-import { useLiveEvents, useNotificationCenter } from '@/utils/useNotificationCenter';
+import { API_URL } from '@/shared/config';
+import { useLiveEvents, useNotificationCenter } from '@/shared/utils/useNotificationCenter';
 import { ClientLiveContext } from './clientLiveContext';
 
 /**

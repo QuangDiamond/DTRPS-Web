@@ -2,7 +2,7 @@
  * HTTP client của khu client (du khách + đối tác).
  * Tách khỏi services/httpClient của admin: token riêng, và tự làm mới access token một lần khi gặp 401.
  */
-import { API_URL, REQUEST_TIMEOUT_MS } from '@/services/config';
+import { API_URL, REQUEST_TIMEOUT_MS } from '@/shared/config';
 
 export class ClientApiError extends Error {
   readonly status: number;

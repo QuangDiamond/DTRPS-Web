@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Icon } from '@/components/common';
-import Pagination from '@/components/common/Pagination';
+import { Icon } from '@/shared/components';
+import Pagination from '@/shared/components/Pagination';
 import { errorMessage } from '@/client/api/http';
 import { userApi } from '@/client/api/userApi';
 import type { PlaceSummary } from '@/client/api/types';

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import { errorMessage } from '@/client/api/http';
 import { placesApi } from '@/client/api/placesApi';
 import { referenceApi } from '@/client/api/referenceApi';

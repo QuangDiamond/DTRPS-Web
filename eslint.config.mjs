@@ -38,9 +38,9 @@ export default tseslint.config(
       ],
     },
   },
-  // Lớp service và chính thư mục mocks được phép đọc dữ liệu mẫu
+  // Lớp service của admin được phép đọc dữ liệu mẫu
   {
-    files: ['src/services/**', 'src/mocks/**'],
+    files: ['src/admin/services/**', 'src/mocks/**'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -48,7 +48,7 @@ export default tseslint.config(
       ],
     },
   },
-  // Khu client (du khách + đối tác) tách khỏi admin: chỉ dùng chung component cơ bản, cấu hình và tiện ích
+  // Khu client (du khách + đối tác) tách khỏi admin: chỉ dùng chung @/shared và nội bộ @/client
   {
     files: ['src/client/**'],
     rules: {
@@ -58,22 +58,27 @@ export default tseslint.config(
           patterns: [
             { group: ['../*'], message: 'Dùng alias @/ thay cho đường dẫn ../' },
             {
-              group: [
-                '@/mocks/*',
-                '@/pages/*',
-                '@/layouts/*',
-                '@/contexts/*',
-                '@/routes/*',
-                '@/constants/*',
-                '@/hooks',
-                '@/hooks/*',
-                '@/types',
-                '@/types/*',
-                '@/services/*',
-                '!@/services/config',
-              ],
+              group: ['@/admin/*', '@/mocks/*'],
               message:
-                'Khu client không dùng code riêng của admin — chỉ được dùng @/components/common, @/services/config, @/utils và @/client',
+                'Khu client không dùng code riêng của admin — chỉ được dùng @/shared và @/client',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  // Phần dùng chung không được phụ thuộc ngược vào khu client
+  {
+    files: ['src/shared/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['../*'], message: 'Dùng alias @/ thay cho đường dẫn ../' },
+            {
+              group: ['@/client/*'],
+              message: 'Thư mục shared không được import code riêng của client',
             },
           ],
         },

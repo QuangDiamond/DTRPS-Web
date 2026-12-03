@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import { errorMessage } from '@/client/api/http';
 import { placesApi } from '@/client/api/placesApi';
 import type { PlaceSummary } from '@/client/api/types';

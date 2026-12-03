@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import { tripFlowApi } from '@/client/api/tripFlowApi';
 import type { RoleName } from '@/client/api/types';
 import { ACCEPTED_IMAGE_TYPES } from '@/client/api/uploadApi';

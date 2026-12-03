@@ -14,7 +14,7 @@ import {
 import { CLIENT_ROUTES } from '@/client/routePaths';
 import TravellerProvider from '@/client/traveller/TravellerProvider';
 import { Spinner } from '@/client/ui/Blocks';
-import { clientSessionEnd } from '@/utils/sessionEnd';
+import { clientSessionEnd } from '@/shared/utils/sessionEnd';
 
 /** Gốc của khu client: phiên đăng nhập riêng + tải trang theo từng chunk */
 export function ClientRoot() {

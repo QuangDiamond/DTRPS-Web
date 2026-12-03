@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
-import type { LiveEvent } from '@/utils/liveStream';
-import { type NotificationCenter, useLiveEvents } from '@/utils/useNotificationCenter';
+import type { LiveEvent } from '@/shared/utils/liveStream';
+import { type NotificationCenter, useLiveEvents } from '@/shared/utils/useNotificationCenter';
 
 /** Thông báo + sự kiện realtime của người dùng đang đăng nhập (null với khách) */
 export const ClientLiveContext = createContext<NotificationCenter | null>(null);

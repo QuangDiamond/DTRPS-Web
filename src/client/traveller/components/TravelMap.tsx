@@ -4,7 +4,7 @@ import maplibregl, { type GeoJSONSource } from 'maplibre-gl';
 
 import 'maplibre-gl/dist/maplibre-gl.css';
 
-import { mapStyle } from '@/components/common/mapTypes';
+import { mapStyle } from '@/shared/components/mapTypes';
 
 import { circleRing, distanceBetween } from '@/client/traveller/navigation/geo';
 

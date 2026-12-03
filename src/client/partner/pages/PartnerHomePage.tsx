@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import type { BusinessProfile } from '@/client/api/types';
 import PartnerDashboard from '@/client/partner/components/PartnerDashboard';
 import { usePartnerProfile } from '@/client/partner/partnerProfileContext';

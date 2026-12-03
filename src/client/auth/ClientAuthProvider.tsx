@@ -4,7 +4,7 @@ import { userApi } from '@/client/api/userApi';
 import { bindSession } from '@/client/api/http';
 import type { AuthResponse, ClientUser, RoleName } from '@/client/api/types';
 import { ClientAuthContext } from './clientAuthContext';
-import { clientSessionEnd } from '@/utils/sessionEnd';
+import { clientSessionEnd } from '@/shared/utils/sessionEnd';
 import { type ClientSession, clearSession, readSession, writeSession } from './sessionStorage';
 
 const toSession = (response: AuthResponse, remember: boolean): ClientSession => ({

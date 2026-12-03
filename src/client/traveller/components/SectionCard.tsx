@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 
 /** Khung một mục trong form kế hoạch (dùng ở trang tạo và trang sửa). */
 export default function SectionCard({

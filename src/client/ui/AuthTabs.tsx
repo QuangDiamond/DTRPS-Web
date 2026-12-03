@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import type { AuthPortal } from '@/client/api/authApi';
 import { CLIENT_ROUTES } from '@/client/routePaths';
 

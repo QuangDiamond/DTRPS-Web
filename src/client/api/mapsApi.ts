@@ -1,4 +1,4 @@
-import type { AddressSuggestion, GeoLocation } from '@/components/common/mapTypes';
+import type { AddressSuggestion, GeoLocation } from '@/shared/components/mapTypes';
 import type { GoongRoute, GoongVehicle } from '@/client/api/tripFlowApi';
 import { clientRequest } from './http';
 

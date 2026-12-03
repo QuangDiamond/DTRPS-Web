@@ -1,5 +1,5 @@
 import { type ChangeEvent, useEffect, useRef, useState } from 'react';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import { useClientAuth } from '@/client/auth/clientAuthContext';
 import { errorMessage } from '@/client/api/http';
 import { placeReviewApi, type PlaceReview } from '@/client/api/placeReviewApi';

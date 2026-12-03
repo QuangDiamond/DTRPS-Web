@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import { errorMessage } from '@/client/api/http';
 import { mapsApi, type NearbyPlace } from '@/client/api/mapsApi';
 import type { GoongRoute, GoongVehicle } from '@/client/api/tripFlowApi';

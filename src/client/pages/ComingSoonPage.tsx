@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import { Heading } from '@/client/ui/Blocks';
 
 /** Trang giữ chỗ cho các màn sẽ chuyển từ mobile lên web ở các bước sau */

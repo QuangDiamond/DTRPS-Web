@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import { useClientAuth } from '@/client/auth/clientAuthContext';
 import { useClientI18n } from '@/client/i18n/clientI18nContext';
 import { CLIENT_ROUTES } from '@/client/routePaths';

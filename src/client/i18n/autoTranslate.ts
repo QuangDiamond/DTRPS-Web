@@ -1,4 +1,4 @@
-import { API_URL } from '@/services/config';
+import { API_URL } from '@/shared/config';
 
 const CACHE_STORAGE_KEY = 'smarttravel.client.trCache.v1';
 const MAX_LOCAL_CACHE = 800;

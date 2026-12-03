@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import { ClientApiError, errorMessage } from '@/client/api/http';
 import { tripFlowApi, type PlanStatus, type TravelPlanResponse } from '@/client/api/tripFlowApi';
 import { CLIENT_ROUTES, editPlanPath } from '@/client/routePaths';

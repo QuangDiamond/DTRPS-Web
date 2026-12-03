@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import { usePartnerProfile } from '@/client/partner/partnerProfileContext';
 import { formatDate, PROFILE_STATUS, profileCode } from '@/client/partner/profileStatus';
 import { CLIENT_ROUTES } from '@/client/routePaths';

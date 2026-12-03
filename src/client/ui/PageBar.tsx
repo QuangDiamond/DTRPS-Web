@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 
 /** Thanh tiêu đề của trang con: nút quay lại + tiêu đề + các nút bên phải (theo header màn con của mobile) */
 export default function PageBar({

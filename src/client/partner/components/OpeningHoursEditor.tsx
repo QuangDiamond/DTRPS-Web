@@ -1,4 +1,4 @@
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import type { OpeningHour } from '@/client/api/types';
 import { DAY_LABELS } from '@/client/partner/placeFormat';
 

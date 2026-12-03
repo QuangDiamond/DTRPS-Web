@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 
 /** Ảnh đại diện tròn; chưa có ảnh hoặc ảnh lỗi thì hiện icon người */
 export default function Avatar({

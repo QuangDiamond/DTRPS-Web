@@ -1,8 +1,8 @@
 import { type FormEvent, useState } from 'react';
-import LocationPicker from '@/components/common/LocationPicker';
-import { matchProvinceCodeFromAddress } from '@/utils/matchProvinceFromAddress';
-import TypePicker from '@/components/common/TypePicker';
-import { checkTypes } from '@/components/common/typePickerUtils';
+import LocationPicker from '@/shared/components/LocationPicker';
+import { matchProvinceCodeFromAddress } from '@/shared/utils/matchProvinceFromAddress';
+import TypePicker from '@/shared/components/TypePicker';
+import { checkTypes } from '@/shared/components/typePickerUtils';
 import { businessListingApi } from '@/client/api/businessListingApi';
 import { ClientApiError, errorMessage } from '@/client/api/http';
 import { mapsApi } from '@/client/api/mapsApi';

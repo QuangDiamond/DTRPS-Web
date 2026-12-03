@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 
 const SCROLL_STEP = 160;
 

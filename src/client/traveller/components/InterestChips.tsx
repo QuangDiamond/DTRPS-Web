@@ -1,4 +1,4 @@
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import type { ReferenceItem } from '@/client/api/types';
 
 /** Chọn nhiều sở thích của chuyến (bảng interests → plan_interests). */

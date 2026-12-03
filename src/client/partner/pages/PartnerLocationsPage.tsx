@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import { businessListingApi } from '@/client/api/businessListingApi';
 import { useClientLiveRefresh } from '@/client/live/clientLiveContext';
 import { errorMessage } from '@/client/api/http';

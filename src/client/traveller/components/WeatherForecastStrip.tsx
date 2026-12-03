@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import { errorMessage } from '@/client/api/http';
 import { weatherApi, type DailyForecast } from '@/client/api/weatherApi';
 import { weatherIconName, weekdayShortLabel } from '@/client/weather/weatherIcons';

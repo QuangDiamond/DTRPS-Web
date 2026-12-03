@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigationType } from 'react-router-dom';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import { adApi, type FeaturedPlace } from '@/client/api/adApi';
 import { placePath } from '@/client/routePaths';
 

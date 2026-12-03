@@ -1,4 +1,4 @@
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 
 /** Nút trái tim tròn nền trắng nằm trên ảnh (hover phóng nhẹ, bấm lưu nảy bằng @keyframes heartPop) */
 export default function FavoriteButton({

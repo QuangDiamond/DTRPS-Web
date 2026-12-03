@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import { type SiteInfo, siteInfoApi } from '@/client/api/siteInfoApi';
 import { useClientLiveRefresh } from '@/client/live/clientLiveContext';
 

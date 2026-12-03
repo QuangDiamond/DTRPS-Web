@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import { Icon } from '@/components/common';
-import PlaceMap from '@/components/common/PlaceMap';
-import TypeChips from '@/components/common/TypeChips';
-import { placeTypesOf } from '@/components/common/typePickerUtils';
+import { Icon } from '@/shared/components';
+import PlaceMap from '@/shared/components/PlaceMap';
+import TypeChips from '@/shared/components/TypeChips';
+import { placeTypesOf } from '@/shared/components/typePickerUtils';
 import type { PlaceContent } from '@/client/api/types';
 import PartnerSection from '@/client/partner/components/PartnerSection';
 import { formatMoney, hourText, DAY_LABELS, priceLabel } from '@/client/partner/placeFormat';

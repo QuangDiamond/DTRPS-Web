@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Icon } from '@/components/common';
-import TypePicker from '@/components/common/TypePicker';
+import { Icon } from '@/shared/components';
+import TypePicker from '@/shared/components/TypePicker';
 import { ClientApiError, errorMessage } from '@/client/api/http';
 import { referenceApi } from '@/client/api/referenceApi';
 import { tripFlowApi, type TravelPace, type TravelPlanResponse } from '@/client/api/tripFlowApi';

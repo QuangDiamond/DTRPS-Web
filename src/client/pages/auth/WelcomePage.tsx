@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import { CLIENT_ROUTES } from '@/client/routePaths';
 import { Brand } from '@/client/ui/Brand';
 

@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import { authApi, type OtpSent } from '@/client/api/authApi';
 import { ClientApiError, errorMessage } from '@/client/api/http';
 import ClientAuthLayout from '@/client/layouts/ClientAuthLayout';

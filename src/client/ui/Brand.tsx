@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import BrandMark from '@/components/common/BrandMark';
+import BrandMark from '@/shared/components/BrandMark';
 
 /** Logo trên header (theo AppLogo của mobile) */
 /** onDark: chữ sáng khi đặt trên nền đậm (top bar) */

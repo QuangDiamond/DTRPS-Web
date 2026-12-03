@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import { useClientAuth } from '@/client/auth/clientAuthContext';
 import { ClientApiError } from '@/client/api/http';
 import { placesApi } from '@/client/api/placesApi';

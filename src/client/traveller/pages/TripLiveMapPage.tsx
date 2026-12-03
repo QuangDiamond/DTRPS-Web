@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
-import { Icon } from '@/components/common';
-import { distanceMeters } from '@/components/common/mapTypes';
+import { Icon } from '@/shared/components';
+import { distanceMeters } from '@/shared/components/mapTypes';
 import { errorMessage } from '@/client/api/http';
 import { mapsApi, type NearbyPlace } from '@/client/api/mapsApi';
 import { updateClientSetting, useClientSettings } from '@/client/traveller/clientSettings';

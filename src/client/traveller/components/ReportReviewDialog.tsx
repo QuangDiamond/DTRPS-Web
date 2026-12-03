@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import { errorMessage } from '@/client/api/http';
 import {
   placeReviewApi,

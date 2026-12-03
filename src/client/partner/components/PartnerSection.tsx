@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 
 /**
  * Khung một mục của form / trang xem địa điểm bên đối tác: icon + tiêu đề + gợi ý.

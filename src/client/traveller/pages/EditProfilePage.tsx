@@ -1,6 +1,6 @@
 import { type ChangeEvent, type FormEvent, type ReactNode, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import { ClientApiError, errorMessage } from '@/client/api/http';
 import { ACCEPTED_IMAGE_TYPES } from '@/client/api/uploadApi';
 import { userApi } from '@/client/api/userApi';

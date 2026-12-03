@@ -1,5 +1,5 @@
 import { type DragEvent, useEffect, useRef, useState } from 'react';
-import { Icon, PhotoLightbox } from '@/components/common';
+import { Icon, PhotoLightbox } from '@/shared/components';
 import { errorMessage } from '@/client/api/http';
 import type { PlaceImage } from '@/client/api/types';
 import { ACCEPTED_IMAGE_TYPES, MAX_IMAGE_BYTES, uploadApi } from '@/client/api/uploadApi';

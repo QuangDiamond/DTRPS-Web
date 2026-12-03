@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 
 const LABEL_CLASS = 'mb-1.5 block text-[12px] font-bold text-[#293E4A]';
 const boxClass = (error?: string) =>

@@ -1,4 +1,4 @@
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 import { MAX_PRICES, PRICE_TYPES } from '@/client/partner/placeFormat';
 
 /** Một dòng giá đang nhập (số tiền giữ dạng chữ để gõ thoải mái) */

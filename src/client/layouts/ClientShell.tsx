@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Icon } from '@/components/common';
-import NotificationBell from '@/components/common/NotificationBell';
+import { Icon } from '@/shared/components';
+import NotificationBell from '@/shared/components/NotificationBell';
 import { useClientLive } from '@/client/live/clientLiveContext';
 import { useClientAuth } from '@/client/auth/clientAuthContext';
 import { useClientI18n } from '@/client/i18n/clientI18nContext';

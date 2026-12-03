@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Icon } from '@/components/common';
+import { Icon } from '@/shared/components';
 
 /** Khối tiêu đề nền xanh nhạt (theo Heading của màn đối tác trên mobile) */
 export function Heading({

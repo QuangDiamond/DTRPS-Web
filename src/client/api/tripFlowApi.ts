@@ -211,6 +211,7 @@ export interface ItineraryActivity {
   transportModeId: number | null;
   transportModeName: string | null;
   travelTimeMinutes: number | null;
+  travelDistanceMeters?: number | null;
   notes: string | null;
   status: string;
 }

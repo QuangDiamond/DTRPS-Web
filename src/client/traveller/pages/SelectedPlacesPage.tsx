@@ -254,7 +254,6 @@ export default function SelectedPlacesPage() {
       // được trả về dạng cảnh báo và hiển thị ở màn lịch trình, không chặn người dùng.
       navigate(
         `${CLIENT_ROUTES.ITINERARY}?planId=${generated.planId}`,
-        { state: { itineraryWarnings: generated.warnings ?? [] } },
       );
     } catch (caught: unknown) {
       // Ví dụ: Backend trả 422 nếu không đủ ngày
@@ -596,6 +595,17 @@ export default function SelectedPlacesPage() {
               Thêm địa điểm
             </Link>
 
+            {generating && (
+              <div
+                role="status"
+                className="mt-3 rounded-xl border border-[#B2D9DD] bg-[#ECF7F9] p-3 text-xs leading-5 text-[#0E7490]"
+              >
+                Hệ thống đang tính toán thời gian di chuyển,
+                phân bổ địa điểm theo khu vực và kiểm tra
+                các khung giờ phù hợp.
+              </div>
+            )}
+
             {/* TẠO LỊCH TRÌNH */}
             <button
               type="button"
@@ -616,8 +626,9 @@ export default function SelectedPlacesPage() {
                 />
               )}
 
+
               {generating
-                ? 'Đang tạo lịch trình...'
+                ? 'Đang tối ưu lịch trình...'
                 : 'Tự động tạo lịch trình'}
             </button>
           </div>

@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { Icon } from '@/shared/components';
 import { errorMessage } from '@/client/api/http';
 import { referenceApi } from '@/client/api/referenceApi';
+import type { ReferenceItem } from '@/client/api/types';
 import { userApi } from '@/client/api/userApi';
 
 import {
@@ -501,6 +502,16 @@ export default function SuggestedPlacesPage() {
     setActiveId(null);
   };
 
+  function updateProvince(code: string) {
+    const next = new URLSearchParams(searchParams);
+    if (code) next.set('province', code);
+    else next.delete('province');
+    next.delete('page');
+    for (const group of recommendationGroups) next.delete(`${group.id}Page`);
+    setSearchParams(next, { replace: true });
+    setActiveId(null);
+  }
+
   function updateColumn(id: (typeof recommendationGroups)[number]['id'], category: string, page: number) {
     const next = new URLSearchParams(searchParams);
     const hasLegacyCategory = tab !== 'all' && tab !== 'favorites';
@@ -518,6 +529,28 @@ export default function SuggestedPlacesPage() {
   const mapRef = useRef<TravelMapHandle>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [plan, setPlan] = useState<TravelPlanResponse | null>(() => initialCache?.plan ?? null);
+
+  const provinceCodes = plan?.recommendationOptions?.provinceCodes;
+  const hasMultipleProvinces = (provinceCodes?.length ?? 0) > 1;
+  const [provinces, setProvinces] = useState<ReferenceItem[]>([]);
+  const [provinceFilterError, setProvinceFilterError] = useState(false);
+
+  useEffect(() => {
+    if (!hasMultipleProvinces) return;
+    let active = true;
+    setProvinceFilterError(false);
+    referenceApi.provinces()
+      .then((items) => { if (active) setProvinces(items); })
+      .catch(() => { if (active) setProvinceFilterError(true); });
+    return () => { active = false; };
+  }, [hasMultipleProvinces]);
+
+  const tripProvinces = hasMultipleProvinces
+    ? provinces.filter((province) => provinceCodes?.includes(province.code))
+    : [];
+  const activeProvince = tripProvinces.find((province) => province.code === searchParams.get('province'));
+  const activeProvinceCode = activeProvince?.code;
+  const activeProvinceName = activeProvince?.name.trim().toLowerCase();
 
   const [places, setPlaces] = useState<TripPlace[]>(() => initialCache?.places ?? []);
 
@@ -729,17 +762,24 @@ export default function SuggestedPlacesPage() {
     };
   }, [validPlanId, planId, loading, plan]);
 
+  const provincePlaces = useMemo(() => activeProvinceCode
+    ? places.filter((place) => {
+        const province = place.province?.trim().toLowerCase();
+        return province === activeProvinceName || province === activeProvinceCode.toLowerCase();
+      })
+    : places, [places, activeProvinceCode, activeProvinceName]);
+
   // Các địa điểm Yêu thích nằm trong điểm đến của chuyến đi, ưu tiên % phù hợp cao nhất lên đầu.
   const favoritePlaces = useMemo(
     () =>
-      places
+      provincePlaces
         .filter((place) => favoriteIds.has(place.placeId))
         .sort((a, b) => (b.aiMatchPercent ?? -1) - (a.aiMatchPercent ?? -1)),
-    [places, favoriteIds],
+    [provincePlaces, favoriteIds],
   );
   const topFavoritePlace = favoritePlaces[0] ?? null;
   const pageGroups = useMemo(() => recommendationGroups.map((group) => {
-    const source = tab === 'favorites' ? favoritePlaces : places;
+    const source = tab === 'favorites' ? favoritePlaces : provincePlaces;
     const all = source.filter((place) => recommendationGroup(place) === group.id);
     const categories = new Map<string, string>();
     for (const place of all) {
@@ -763,7 +803,7 @@ export default function SuggestedPlacesPage() {
       count: filtered.length,
       items: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
     };
-  }), [places, favoritePlaces, searchParams, tab]);
+  }), [provincePlaces, favoritePlaces, searchParams, tab]);
   const pagePlaces = useMemo(() => pageGroups.flatMap((group) => group.items), [pageGroups]);
 
   const mapPlaces = useMemo(() => pagePlaces.filter(hasCoordinate), [pagePlaces]);
@@ -1051,7 +1091,7 @@ export default function SuggestedPlacesPage() {
             </aside>
 
             <div ref={listRef} className="min-w-0 scroll-mt-24">
-              <nav className="mb-3 flex flex-wrap gap-2" aria-label="Danh sách gợi ý">
+              <nav className="mb-3 flex flex-wrap items-center gap-2" aria-label="Danh sách gợi ý">
                 <button type="button" aria-pressed={tab !== 'favorites'} onClick={() => setTab('all')}
                   className={`rounded-full px-3 py-2 text-xs font-bold ${tab !== 'favorites' ? 'bg-[#0E7490] text-white' : 'bg-white text-[#0E7490]'}`}>
                   Tất cả địa điểm
@@ -1061,6 +1101,22 @@ export default function SuggestedPlacesPage() {
                     className={`rounded-full px-3 py-2 text-xs font-bold ${tab === 'favorites' ? 'bg-[#BE123C] text-white' : 'bg-[#FFF1F2] text-[#BE123C]'}`}>
                     Yêu thích ({favoritePlaces.length})
                   </button>
+                )}
+                {hasMultipleProvinces && (
+                  <label className="ml-auto flex flex-wrap items-center gap-2 text-xs font-bold text-[#506581]">
+                    Tỉnh/thành
+                    <select
+                      value={activeProvinceCode ?? ''}
+                      onChange={(event) => updateProvince(event.target.value)}
+                      disabled={tripProvinces.length === 0}
+                      className="h-9 max-w-full rounded-xl border border-[#C7DEE8] bg-white px-2.5 text-xs text-[#13364A] disabled:opacity-60"
+                    >
+                      <option value="">{provinceFilterError ? 'Không tải được tỉnh/thành' : 'Tất cả tỉnh/thành'}</option>
+                      {tripProvinces.map((province) => (
+                        <option key={province.code} value={province.code}>{province.name}</option>
+                      ))}
+                    </select>
+                  </label>
                 )}
               </nav>
               <div className="grid min-w-0 items-start gap-3 md:grid-cols-3">

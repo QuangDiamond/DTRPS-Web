@@ -19,6 +19,7 @@ import {
 
 import { CLIENT_ROUTES, itineraryDayPath } from '@/client/routePaths';
 
+import HorizontalScrollRow from '@/client/traveller/components/HorizontalScrollRow';
 import StopReviewCard from '@/client/traveller/components/StopReviewCard';
 import TodayWeatherCard from '@/client/traveller/components/TodayWeatherCard';
 
@@ -169,6 +170,10 @@ export default function TripLiveMapPage() {
 
   const [dialog, setDialog] = useState<Dialog>(null);
 
+  // Vừa bấm "Đã đến" cho chặng này — màn hình đứng lại ở chặng này để xem thời tiết/đánh giá,
+  // chưa nhảy sang chặng kế tiếp cho tới khi bấm "Tiếp tục".
+  const [arrivedStopId, setArrivedStopId] = useState<number | null>(null);
+
   // ====================================================
   // STATE — GPS VÀ GOONG
   // ====================================================
@@ -275,10 +280,20 @@ export default function TripLiveMapPage() {
 
   const allHandled = completedCount === stops.length;
 
-  // Điểm vừa hoàn thành gần nhất (không tính điểm bị bỏ qua) — dùng để hiện thẻ đánh giá, vì
-  // pendingStop luôn là điểm SẮP tới nên chưa thể đủ điều kiện đánh giá (chưa thực sự đến nơi).
-  const lastCompletedStop =
-    [...stops].reverse().find((item) => statusOf(item.itemId) === 'COMPLETED') ?? null;
+  // Chặng đang "đứng lại" sau khi bấm "Đã đến", chờ bấm "Tiếp tục" mới sang chặng kế tiếp.
+  const arrivedStop = arrivedStopId
+    ? (stops.find((item) => item.itemId === arrivedStopId) ?? null)
+    : null;
+
+  // Chặng đang hiển thị thông tin chính: ưu tiên chặng vừa đến (nếu đang đứng lại ở đó).
+  const displayStop = arrivedStop ?? pendingStop;
+
+  // Chặng đã qua (đã đến/bỏ qua) mà người dùng bấm xem lại trong "Lộ trình trong ngày".
+  const previewedPastStop =
+    previewStopId !== null && previewStopId !== displayStop?.itemId
+      ? (stops.find((item) => item.itemId === previewStopId && statusOf(item.itemId) !== 'PENDING') ??
+        null)
+      : null;
 
   const nextItemId = pendingStop?.itemId ?? null;
 
@@ -1148,17 +1163,22 @@ export default function TripLiveMapPage() {
 
       lastRouteRequest.current = null;
 
-      showNotice(
-        status === 'COMPLETED'
-          ? `Đã hoàn thành: ${pendingStop.placeName}`
-          : `Đã bỏ qua: ${pendingStop.placeName}`,
-      );
+      if (status === 'COMPLETED') {
+        // Đứng lại ở chặng này để xem thời tiết/đánh giá, chưa nhảy sang chặng kế tiếp ngay.
+        setArrivedStopId(pendingStop.itemId);
+        showNotice(`Đã hoàn thành: ${pendingStop.placeName}`);
+      } else {
+        showNotice(`Đã bỏ qua: ${pendingStop.placeName}`);
+      }
     } catch (error) {
       showNotice(errorMessage(error));
     } finally {
       setBusy(false);
     }
   };
+
+  /** Rời màn hình "đứng lại" sau khi đến — chuyển sang chặng kế tiếp (hoặc nút hoàn thành ngày). */
+  const continueToNextStop = () => setArrivedStopId(null);
 
   // ====================================================
   // HOÀN THÀNH NGÀY
@@ -1228,7 +1248,7 @@ export default function TripLiveMapPage() {
     setFollowing(false);
     mapRef.current?.focus([stop.latitude, stop.longitude], 15);
 
-    if (stop.itemId !== pendingStop?.itemId) {
+    if (stop.itemId !== displayStop?.itemId) {
       setPreviewStopId(stop.itemId);
       const status = statusOf(stop.itemId);
       showNotice(
@@ -1280,7 +1300,7 @@ export default function TripLiveMapPage() {
 
   const pointCenter: Coordinate = myLocation ?? mapPoints[0]?.coordinate ?? [16.05, 106.5];
 
-  const activeId = pendingStop ? String(pendingStop.itemId) : null;
+  const activeId = displayStop ? String(displayStop.itemId) : null;
 
   const nextPosition = pendingStop
     ? stops.findIndex((item) => item.itemId === pendingStop.itemId) + 1
@@ -1763,21 +1783,31 @@ export default function TripLiveMapPage() {
 
         {/* ĐỊA ĐIỂM TIẾP THEO */}
 
-        {pendingStop ? (
+        {displayStop ? (
           <div className="mt-4 flex items-center gap-3">
-            <span className="flex h-[47px] w-[47px] shrink-0 items-center justify-center rounded-2xl bg-[#0E7490] text-[23px] font-extrabold text-white">
-              {nextPosition}
+            <span
+              className={`flex h-[47px] w-[47px] shrink-0 items-center justify-center rounded-2xl text-[23px] font-extrabold text-white ${
+                arrivedStop ? 'bg-[#10B981]' : 'bg-[#0E7490]'
+              }`}
+            >
+              {arrivedStop ? <Icon name="check" className="text-[26px]" /> : nextPosition}
             </span>
 
             <div className="min-w-0 flex-1">
+              {arrivedStop && (
+                <p className="text-[11px] font-extrabold text-[#0F766E]">
+                  Đã đến — xem lại trước khi tiếp tục
+                </p>
+              )}
+
               <p className="line-clamp-2 text-[16px] font-extrabold leading-[21px] text-[#17344A]">
-                {pendingStop.placeName}
+                {displayStop.placeName}
               </p>
 
               <p className="mt-1 flex items-center gap-1 text-[11px] text-[#75879A]">
                 <Icon name="location_on" className="text-[15px]" />
 
-                <span className="truncate">{pendingStop.placeAddress || 'Chưa có địa chỉ'}</span>
+                <span className="truncate">{displayStop.placeAddress || 'Chưa có địa chỉ'}</span>
               </p>
             </div>
           </div>
@@ -1799,10 +1829,10 @@ export default function TripLiveMapPage() {
 
         {/* GIỜ THAM QUAN */}
 
-        {pendingStop && (
+        {displayStop && (
           <p className="mt-2 text-[11px] text-[#75879A]">
             <Icon name="schedule" className="mr-1 inline text-[15px]" />
-            {`${travelTime(pendingStop.startTime)} – ${travelTime(pendingStop.endTime)} · giờ dự kiến`}
+            {`${travelTime(displayStop.startTime)} – ${travelTime(displayStop.endTime)} · giờ dự kiến`}
           </p>
         )}
 
@@ -1810,9 +1840,9 @@ export default function TripLiveMapPage() {
         {/* THỜI TIẾT ĐIỂM TIẾP THEO                  */}
         {/* ========================================== */}
 
-        {pendingStop && (
+        {displayStop && (
           <div className="mt-3">
-            <TodayWeatherCard placeId={pendingStop.placeId} />
+            <TodayWeatherCard placeId={displayStop.placeId} />
           </div>
         )}
 
@@ -1820,7 +1850,7 @@ export default function TripLiveMapPage() {
         {/* TUYẾN ĐƯỜNG GOONG                          */}
         {/* ========================================== */}
 
-        {isRunning && pendingStop && (
+        {isRunning && pendingStop && !arrivedStop && (
           <section className="mt-3 rounded-2xl border border-[#D6EDEF] bg-[#F4FBFB] px-3 py-3">
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1 text-[12px] font-extrabold text-[#0E7490]">
@@ -2072,10 +2102,10 @@ export default function TripLiveMapPage() {
               )}
             </div>
 
-            <div className="flex gap-2 overflow-x-auto py-1.5">
+            <HorizontalScrollRow>
               {stops.map((stop) => {
                 const status = statusOf(stop.itemId);
-                const isCurrent = pendingStop?.itemId === stop.itemId;
+                const isCurrent = displayStop?.itemId === stop.itemId;
                 const isPreviewing = previewStopId === stop.itemId;
 
                 return (
@@ -2106,7 +2136,7 @@ export default function TripLiveMapPage() {
                   </button>
                 );
               })}
-            </div>
+            </HorizontalScrollRow>
           </div>
         )}
 
@@ -2114,11 +2144,20 @@ export default function TripLiveMapPage() {
         {/* NHẬN XÉT ĐỊA ĐIỂM                         */}
         {/* ========================================== */}
 
-        {isRunning && lastCompletedStop && (
+        {isRunning && arrivedStop && (
           <StopReviewCard
-            key={lastCompletedStop.itemId}
-            placeId={lastCompletedStop.placeId}
-            stopTitle={lastCompletedStop.placeName}
+            key={arrivedStop.itemId}
+            placeId={arrivedStop.placeId}
+            stopTitle={arrivedStop.placeName}
+          />
+        )}
+
+        {isRunning && !arrivedStop && previewedPastStop && (
+          <StopReviewCard
+            key={previewedPastStop.itemId}
+            placeId={previewedPastStop.placeId}
+            stopTitle={previewedPastStop.placeName}
+            readOnly
           />
         )}
 
@@ -2142,7 +2181,7 @@ export default function TripLiveMapPage() {
         {/* HOÀN THÀNH / BỎ QUA ĐỊA ĐIỂM               */}
         {/* ========================================== */}
 
-        {isRunning && pendingStop && (
+        {isRunning && pendingStop && !arrivedStop && (
           <div className="mt-3 flex gap-2.5">
             <button
               type="button"
@@ -2161,16 +2200,31 @@ export default function TripLiveMapPage() {
               className="flex h-[51px] flex-[1.3] items-center justify-center gap-1 rounded-2xl bg-[#0E7490] px-2 text-[12px] font-extrabold text-white disabled:opacity-50"
             >
               <Icon name="check_circle" className="text-[20px]" />
-              Đã đến · Tiếp tục
+              Đã đến
             </button>
           </div>
+        )}
+
+        {/* ========================================== */}
+        {/* ĐANG ĐỨNG LẠI SAU KHI ĐẾN — CHỜ TIẾP TỤC   */}
+        {/* ========================================== */}
+
+        {isRunning && arrivedStop && (
+          <button
+            type="button"
+            onClick={continueToNextStop}
+            className="mt-3 flex h-[51px] w-full items-center justify-center gap-2 rounded-2xl bg-[#0E7490] text-[13px] font-extrabold text-white"
+          >
+            <Icon name="arrow_forward" className="text-[20px]" />
+            Tiếp tục
+          </button>
         )}
 
         {/* ========================================== */}
         {/* HOÀN THÀNH NGÀY                            */}
         {/* ========================================== */}
 
-        {isRunning && allHandled && (
+        {isRunning && allHandled && !arrivedStop && (
           <button
             type="button"
             onClick={() => setDialog('finish')}

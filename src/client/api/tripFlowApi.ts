@@ -66,6 +66,7 @@ export interface TravelPlanResponse extends CreateTravelPlanInput {
 }
 
 export interface TripPlace {
+  transportSuggestion?: 'CAR' | 'MOTORBIKE' | 'BOTH' | null;
   categoryGroup?: string | null;
   placeId: number;
   name: string;

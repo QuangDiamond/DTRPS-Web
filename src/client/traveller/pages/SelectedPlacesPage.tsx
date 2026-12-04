@@ -28,6 +28,12 @@ function tripDayCount(startDate: string, endDate: string): number {
   );
 }
 
+const transportLabels = {
+  CAR: 'Ô tô',
+  MOTORBIKE: 'Xe máy',
+  BOTH: 'Ô tô / Xe máy',
+} as const;
+
 function placeCost(place: TripPlace): string {
   if (place.estimatedCost === null) {
     return 'Chưa có giá tham khảo';
@@ -488,6 +494,12 @@ export default function SelectedPlacesPage() {
                           </span>
                         )}
                       </div>
+
+                      {place.transportSuggestion && (
+                        <p className="mt-2 text-xs font-semibold text-[#0E7490]">
+                          Phương tiện: {transportLabels[place.transportSuggestion]}
+                        </p>
+                      )}
 
                       {/* GIÁ */}
                       <p className="mt-3 text-[12px] font-extrabold text-[#0891B2]">

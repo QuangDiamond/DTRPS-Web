@@ -4,6 +4,11 @@ import {
   useNavigate,
   useSearchParams,
 } from 'react-router-dom';
+
+import {
+  useGpsTracker,
+  type GpsTracker,
+} from '@/client/traveller/navigation/useGpsTracker';
 import { Icon } from '@/shared/components';
 import { clientRequest, ClientApiError, errorMessage } from '@/client/api/http';
 import {
@@ -228,11 +233,12 @@ function BudgetCard({
 
 // Hiển thị từng hoạt động theo timeline, không thay đổi dữ liệu Backend.
 function DayCard({
-  day,
-  planId,
-  currency,
-  vehicle,
-  dailyForecast,
+                   day,
+                   planId,
+                   currency,
+                   vehicle,
+                   gps,
+                   dailyForecast,
   hourlyForecast,
   dayExecutionStatus,
   starting,
@@ -246,6 +252,7 @@ function DayCard({
   planId: number;
   currency: string;
   vehicle?: GoongVehicle | null;
+  gps: GpsTracker;
   dailyForecast?: DailyForecast[];
   hourlyForecast?: HourlyForecast[];
   dayExecutionStatus?: string;
@@ -639,6 +646,7 @@ function DayCard({
               dayNumber={day.dayNumber}
               activities={day.activities}
               vehicle={vehicle}
+              gps={gps}
             />
           </div>
 
@@ -1521,6 +1529,7 @@ export default function ItineraryOverviewPage() {
   const planId = rawPlanId === null ? NaN : Number(rawPlanId);
 
   const validPlanId = Number.isSafeInteger(planId) && planId > 0;
+  const gps = useGpsTracker(validPlanId);
 
   const [overview, setOverview] = useState<ItineraryOverview | null>(null);
 
@@ -2126,6 +2135,7 @@ export default function ItineraryOverviewPage() {
                       planId={overview.planId}
                       currency={currency}
                       vehicle={routeVehicle}
+                      gps={gps}
                       dailyForecast={weatherDaily}
                       hourlyForecast={weatherHourly}
                       dayExecutionStatus={dayStatuses[day.dayNumber]}

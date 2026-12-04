@@ -31,21 +31,24 @@ export default function StopReviewCard({
   stopTitle,
   placeId,
   onSubmitted,
+  readOnly = false,
 }: {
   stopTitle: string;
   placeId: number;
   /** Gửi đánh giá thành công — để trang cha nạp lại danh sách đánh giá công khai. */
   onSubmitted?: (review: PlaceReview) => void;
+  /** Chỉ xem lại đánh giá đã gửi trước đó (vd: bấm lại 1 địa điểm đã qua) — không cho viết/sửa gì. */
+  readOnly?: boolean;
 }) {
   const { user } = useClientAuth();
   // Xác nhận vừa gửi — chỉ hiện tạm trên màn hình, không phải đánh giá "đang có" từ Backend.
   const [justSubmitted, setJustSubmitted] = useState<PlaceReview | null>(null);
   const [canReview, setCanReview] = useState(false);
+  const [myReview, setMyReview] = useState<PlaceReview | null>(null);
   const [loading, setLoading] = useState(true);
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
   const [photos, setPhotos] = useState<File[]>([]);
-  const [expanded, setExpanded] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const libraryRef = useRef<HTMLInputElement>(null);
@@ -57,15 +60,17 @@ export default function StopReviewCard({
     setLoading(true);
     setError(null);
     setJustSubmitted(null);
+    setMyReview(null);
     setRating(0);
     setComment('');
     setPhotos([]);
-    setExpanded(false);
 
     placeReviewApi
       .mine(placeId)
       .then((status) => {
-        if (active) setCanReview(status.canReview);
+        if (!active) return;
+        setCanReview(status.canReview);
+        setMyReview(status.myReview);
       })
       .catch((caught: unknown) => {
         if (active) setError(errorMessage(caught));
@@ -106,7 +111,6 @@ export default function StopReviewCard({
         setJustSubmitted(result);
         setCanReview(false);
         setPhotos([]);
-        setExpanded(false);
         onSubmitted?.(result);
       })
       .catch((caught: unknown) => setError(errorMessage(caught)))
@@ -126,6 +130,49 @@ export default function StopReviewCard({
     return (
       <div className="rounded-2xl bg-[#F3F6FC] px-4 py-3.5 text-center text-[13px] text-[#75879A]">
         Đang tải đánh giá...
+      </div>
+    );
+  }
+
+  // Chỉ xem lại đánh giá đã gửi trước đó — không cho viết/sửa gì.
+  if (readOnly) {
+    if (!myReview) return null;
+
+    return (
+      <div className="rounded-2xl bg-[#F3F6FC] px-4 py-3.5">
+        <AuthorRow />
+
+        <span className="mt-2.5 flex" aria-label={`${myReview.rating} sao`}>
+          {[1, 2, 3, 4, 5].map((value) => (
+            <Icon
+              key={value}
+              name="star"
+              filled={value <= myReview.rating}
+              className="text-[18px] text-[#F2B01E]"
+            />
+          ))}
+        </span>
+
+        {myReview.comment && (
+          <p className="mt-2 text-[14px] leading-[22px] text-[#3B4B57] italic">
+            “{myReview.comment}”
+          </p>
+        )}
+
+        {myReview.imageUrls.length > 0 && (
+          <div className="mt-2.5 flex gap-2.5 overflow-x-auto">
+            {myReview.imageUrls.map((url) => (
+              <img
+                key={url}
+                src={url}
+                alt=""
+                className="h-[76px] w-[76px] shrink-0 rounded-2xl object-cover"
+              />
+            ))}
+          </div>
+        )}
+
+        <p className="mt-2 text-[12px] text-[#75879A]">Đánh giá của bạn cho “{stopTitle}”.</p>
       </div>
     );
   }
@@ -166,7 +213,6 @@ export default function StopReviewCard({
     return null;
   }
 
-  const showForm = expanded || rating > 0;
   return (
     <div className="rounded-2xl bg-[#F3F6FC] px-4 py-3.5">
       <div className="flex items-center justify-between gap-2">
@@ -191,86 +237,73 @@ export default function StopReviewCard({
         </span>
       </div>
 
-      {!showForm ? (
-        <button
-          type="button"
-          onClick={() => setExpanded(true)}
-          className="mt-2.5 flex items-center gap-1.5 text-[13px] text-[#5D7786]"
-        >
-          <Icon name="add_photo_alternate" className="text-[18px]" />
-          Chấm sao, viết cảm nhận và gửi ảnh
-        </button>
-      ) : (
-        <>
-          {rating > 0 && (
-            <p className="mt-1 text-right text-[12.5px] font-bold text-[#B07A00]">
-              {RATING_LABELS[rating]}
-            </p>
-          )}
-          <textarea
-            value={comment}
-            onChange={(event) => setComment(event.target.value)}
-            maxLength={MAX_COMMENT}
-            rows={3}
-            placeholder="Chia sẻ cảm nhận của bạn về địa điểm này..."
-            aria-label="Cảm nhận về địa điểm"
-            className="mt-2 w-full resize-none rounded-2xl border border-[#E3E9EF] bg-white px-3.5 py-3 text-[14px] text-[#17344A] placeholder:text-[#9AA8B5] focus:ring-2 focus:ring-client-primary/30 focus:outline-none"
-          />
-          <div className="flex gap-2.5 overflow-x-auto pt-3">
-            {remainingSlots > 0 && (
-              <button
-                type="button"
-                onClick={() => libraryRef.current?.click()}
-                className="flex h-[76px] w-[84px] shrink-0 flex-col items-center justify-center rounded-2xl border-[1.5px] border-dashed border-[#9CD6DC] bg-[#E5F7F9] text-[#0E7490]"
-              >
-                <Icon name="add_photo_alternate" className="text-[24px]" />
-                <span className="mt-1 text-[11px] font-bold">Thêm ảnh</span>
-              </button>
-            )}
-            {photoPreviews.map((uri, index) => (
-              <span key={uri} className="relative shrink-0">
-                <img src={uri} alt="" className="h-[76px] w-[76px] rounded-2xl object-cover" />
-                <button
-                  type="button"
-                  onClick={() => removePhoto(index)}
-                  aria-label="Xoá ảnh"
-                  className="absolute -top-1.5 -right-1.5 flex h-[22px] w-[22px] items-center justify-center rounded-full bg-[#17344A]/85 text-white"
-                >
-                  <Icon name="close" className="text-[14px]" />
-                </button>
-              </span>
-            ))}
-          </div>
-          <input
-            ref={libraryRef}
-            type="file"
-            accept="image/*"
-            multiple
-            onChange={addFiles}
-            className="hidden"
-          />
-          <p className="mt-2 text-[12px] text-[#75879A]">
-            {photos.length}/{MAX_PHOTOS} ảnh
-            {remainingSlots === 0 ? ' · đã đủ' : ''}
-          </p>
-          {error && <p className="mt-1.5 text-[13px] text-client-danger">{error}</p>}
-          <p className="mt-2 text-[11.5px] text-[#9AA8B5]">
-            Đánh giá không sửa/xóa lại được sau khi gửi. Đi lại địa điểm này bạn sẽ đánh giá
-            thêm được.
-          </p>
+      {rating > 0 && (
+        <p className="mt-1 text-right text-[12.5px] font-bold text-[#B07A00]">
+          {RATING_LABELS[rating]}
+        </p>
+      )}
+      <textarea
+        value={comment}
+        onChange={(event) => setComment(event.target.value)}
+        maxLength={MAX_COMMENT}
+        rows={3}
+        placeholder="Chia sẻ cảm nhận của bạn về địa điểm này..."
+        aria-label="Cảm nhận về địa điểm"
+        className="mt-2 w-full resize-none rounded-2xl border border-[#E3E9EF] bg-white px-3.5 py-3 text-[14px] text-[#17344A] placeholder:text-[#9AA8B5] focus:ring-2 focus:ring-client-primary/30 focus:outline-none"
+      />
+      <div className="flex gap-2.5 overflow-x-auto pt-3">
+        {remainingSlots > 0 && (
           <button
             type="button"
-            onClick={submit}
-            disabled={rating === 0 || submitting}
-            className={`mt-2.5 flex h-[46px] w-full items-center justify-center gap-2 rounded-2xl bg-[#0E7490] text-[14px] font-extrabold text-white ${
-              rating === 0 || submitting ? 'opacity-50' : ''
-            }`}
+            onClick={() => libraryRef.current?.click()}
+            className="flex h-[76px] w-[84px] shrink-0 flex-col items-center justify-center rounded-2xl border-[1.5px] border-dashed border-[#9CD6DC] bg-[#E5F7F9] text-[#0E7490]"
           >
-            <Icon name="send" className="text-[18px]" />
-            {submitting ? 'Đang gửi...' : 'Gửi nhận xét'}
+            <Icon name="add_photo_alternate" className="text-[24px]" />
+            <span className="mt-1 text-[11px] font-bold">Thêm ảnh</span>
           </button>
-        </>
-      )}
+        )}
+        {photoPreviews.map((uri, index) => (
+          <span key={uri} className="relative shrink-0">
+            <img src={uri} alt="" className="h-[76px] w-[76px] rounded-2xl object-cover" />
+            <button
+              type="button"
+              onClick={() => removePhoto(index)}
+              aria-label="Xoá ảnh"
+              className="absolute -top-1.5 -right-1.5 flex h-[22px] w-[22px] items-center justify-center rounded-full bg-[#17344A]/85 text-white"
+            >
+              <Icon name="close" className="text-[14px]" />
+            </button>
+          </span>
+        ))}
+      </div>
+      <input
+        ref={libraryRef}
+        type="file"
+        accept="image/*"
+        multiple
+        onChange={addFiles}
+        className="hidden"
+      />
+      <p className="mt-2 text-[12px] text-[#75879A]">
+        {photos.length}/{MAX_PHOTOS} ảnh
+        {remainingSlots === 0 ? ' · đã đủ' : ''}
+      </p>
+      {error && <p className="mt-1.5 text-[13px] text-client-danger">{error}</p>}
+      <p className="mt-2 text-[11.5px] text-[#9AA8B5]">
+        Đánh giá không sửa/xóa lại được sau khi gửi. Đi lại địa điểm này bạn sẽ đánh giá thêm
+        được.
+      </p>
+      <button
+        type="button"
+        onClick={submit}
+        disabled={rating === 0 || submitting}
+        className={`mt-2.5 flex h-[46px] w-full items-center justify-center gap-2 rounded-2xl bg-[#0E7490] text-[14px] font-extrabold text-white ${
+          rating === 0 || submitting ? 'opacity-50' : ''
+        }`}
+      >
+        <Icon name="send" className="text-[18px]" />
+        {submitting ? 'Đang gửi...' : 'Gửi nhận xét'}
+      </button>
     </div>
   );
 }

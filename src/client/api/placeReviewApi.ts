@@ -22,6 +22,8 @@ export interface PlaceReview {
  */
 export interface PlaceReviewStatus {
   canReview: boolean;
+  /** Đánh giá gần nhất của chính mình cho địa điểm này, để xem lại — null nếu chưa từng đánh giá. */
+  myReview: PlaceReview | null;
 }
 
 export interface PlaceReviewInput {

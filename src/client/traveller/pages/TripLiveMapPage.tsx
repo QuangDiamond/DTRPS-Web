@@ -126,10 +126,20 @@ function travelTime(value: string | null | undefined) {
 const VEHICLES: {
   value: GoongVehicle;
   label: string;
+  icon: string;
 }[] = [
-  { value: 'car', label: 'Ô tô' },
-  { value: 'bike', label: 'Xe máy' },
+  { value: 'car', label: 'Ô tô', icon: 'directions_car' },
+  { value: 'bike', label: 'Xe máy', icon: 'two_wheeler' },
 ];
+
+/** Thời gian ngắn gọn dưới icon phương tiện, kiểu Google Maps: "55 phút", "1 giờ 22". */
+function shortDuration(seconds: number) {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  if (minutes < 60) return `${minutes} phút`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours} giờ ${rest}` : `${hours} giờ`;
+}
 
 // ======================================================
 // TRANG BẢN ĐỒ CHUYẾN ĐI TRỰC TIẾP
@@ -187,8 +197,11 @@ export default function TripLiveMapPage() {
   // Toàn màn hình kiểu Google Maps sau khi bấm "Bắt đầu dẫn đường".
   const [navMode, setNavMode] = useState(false);
 
-  // Thanh thông tin bên phải (ẩn/hiện được) khi đang ở chế độ dẫn đường.
+  // Mobile: bottom sheet thông tin (ẩn/hiện được) khi đang ở chế độ dẫn đường.
   const [panelOpen, setPanelOpen] = useState(false);
+
+  // Desktop: sidebar thông tin bên trái, mặc định mở; ẩn để bản đồ rộng hết thân trang.
+  const [sidebarOpen, setSidebarOpen] = useState(true);
 
   // Đang chờ người dùng bấm lên bản đồ để chọn vị trí xuất phát.
   const [picking, setPicking] = useState(false);
@@ -216,6 +229,12 @@ export default function TripLiveMapPage() {
   const [vehicle, setVehicle] = useState<GoongVehicle>('car');
 
   const [route, setRoute] = useState<NextTripRoute | null>(null);
+
+  // Thời gian tuyến nhanh nhất đã tính cho từng phương tiện (theo chặng), để hiện dưới icon.
+  // Chỉ dùng kết quả đã có — không gọi Goong thêm cho phương tiện chưa chọn.
+  const [vehicleEta, setVehicleEta] = useState<
+    Partial<Record<GoongVehicle, { itemId: number; seconds: number }>>
+  >({});
 
   const [routeLoading, setRouteLoading] = useState(false);
 
@@ -509,6 +528,15 @@ export default function TripLiveMapPage() {
 
         setRoute(response);
         setSelectedRouteIndex(0);
+
+        const fastest = Math.min(
+          response.route.durationSeconds,
+          ...(response.route.alternatives ?? []).map((item) => item.durationSeconds),
+        );
+        setVehicleEta((current) => ({
+          ...current,
+          [vehicle]: { itemId: response.itemId, seconds: fastest },
+        }));
 
         if (manualRerouteRef.current) {
           const prev = manualRerouteRef.current;
@@ -1094,30 +1122,6 @@ export default function TripLiveMapPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [snap, onRoute, activeRoute, fix, dayStatus, routeLoading, detourLoading]);
 
-  const refreshRoute = () => {
-    if (!myLocation) {
-      retryGps();
-      return;
-    }
-
-    const prev = {
-      polyline: activeRoute?.polyline ?? null,
-      distanceMeters: activeRoute?.distanceMeters ?? null,
-    };
-
-    if (detourStop && fixRef.current) {
-      void fetchDetourRoute(fixRef.current.coordinate, detourStop, vehicle, false).then(() => {
-        showNotice('Đã cập nhật lại tuyến tới cây xăng theo vị trí hiện tại.');
-      });
-      return;
-    }
-
-    manualRerouteRef.current = prev;
-    lastRouteRequest.current = null;
-
-    setRerouteVersion((value) => value + 1);
-  };
-
   // ====================================================
   // BẮT ĐẦU NGÀY
   // ====================================================
@@ -1220,6 +1224,13 @@ export default function TripLiveMapPage() {
     setPanelOpen(false);
   };
 
+  const toggleSidebar = () => {
+    setSidebarOpen((open) => !open);
+
+    // Bản đồ tự resize (ResizeObserver trong TravelMap); căn lại tuyến khi không bám GPS.
+    if (!following) window.setTimeout(() => mapRef.current?.fitRoute(), 320);
+  };
+
   const focusMyPosition = () => {
     // Tắt trạng thái xem trước chặng khác và bật lại bám theo vị trí GPS hiện tại.
     setPreviewStopId(null);
@@ -1268,7 +1279,7 @@ export default function TripLiveMapPage() {
 
   if (loading) {
     return (
-      <div className="rounded-[20px] bg-white p-10 text-center text-[13px] font-semibold text-[#0891B2]">
+      <div className="m-4 rounded-[20px] bg-white p-10 text-center text-[13px] font-semibold text-[#0891B2] md:m-6">
         Đang tải hành trình và tiến độ thực tế...
       </div>
     );
@@ -1280,7 +1291,7 @@ export default function TripLiveMapPage() {
 
   if (loadError || !currentDay || !progress) {
     return (
-      <div className="rounded-[20px] bg-white p-6 text-center">
+      <div className="m-4 rounded-[20px] bg-white p-6 text-center md:m-6">
         <Icon name="error_outline" className="text-[36px] text-[#DC6666]" />
 
         <p className="mt-3 text-[13px] text-[#17344A]">
@@ -1315,21 +1326,25 @@ export default function TripLiveMapPage() {
   return (
     <div
       className={
+        // Desktop: bản đồ chiếm trọn thân trang (dưới header), sidebar bên trái — cả khi dẫn đường.
+        // Mobile: dẫn đường thì toàn màn hình; bình thường thì bản đồ trên, thông tin cuộn bên dưới.
         navMode
-          ? 'fixed inset-0 z-[1000] flex bg-white'
-          : '-mx-4 -mt-4 md:mx-0 md:mt-0 md:grid md:grid-cols-[1.4fr_1fr] md:gap-4'
+          ? 'fixed inset-0 z-[1000] flex bg-white md:static md:z-auto md:h-full'
+          : 'flex h-full flex-col overflow-y-auto bg-white md:flex-row md:overflow-hidden'
       }
     >
       {/* ============================================== */}
       {/* BẢN ĐỒ GOONG                                   */}
       {/* ============================================== */}
 
-      <div className={`relative min-w-0 isolate ${navMode ? 'h-full flex-1' : ''}`}>
+      <div
+        className={`relative isolate min-w-0 md:h-full md:flex-1 ${navMode ? 'h-full flex-1' : 'shrink-0'}`}
+      >
         <TravelMap
           key={satellite ? 'sat' : 'map'}
           ref={mapRef}
           satellite={satellite}
-          className={navMode ? 'h-full' : 'h-[45vh] md:h-[calc(100vh-180px)] md:rounded-[20px]'}
+          className={navMode ? 'h-full' : 'h-[45vh] md:h-full'}
           center={pointCenter}
           points={displayPoints}
           activeId={detourStop ? `gas:${detourStop.placeId}` : activeId}
@@ -1370,6 +1385,22 @@ export default function TripLiveMapPage() {
             }
           }}
         />
+
+        {/* NÚT ẨN/HIỆN SIDEBAR kiểu Google Maps: tab dính mép trái bản đồ (= mép phải sidebar) */}
+
+        <button
+          type="button"
+          onClick={toggleSidebar}
+          aria-label={sidebarOpen ? 'Thu gọn bảng thông tin' : 'Mở rộng bảng thông tin'}
+          title={sidebarOpen ? 'Thu gọn bảng thông tin' : 'Mở rộng bảng thông tin'}
+          aria-expanded={sidebarOpen}
+          className="absolute top-1/2 left-0 z-[450] hidden h-12 w-[23px] -translate-y-1/2 items-center justify-center rounded-r-lg border border-l-0 border-[#DADCE0] bg-white text-[#5F6368] shadow-[2px_1px_4px_rgba(60,64,67,0.3)] transition-colors hover:bg-[#F1F3F4] hover:text-[#202124] md:flex"
+        >
+          <Icon
+            name={sidebarOpen ? 'arrow_left' : 'arrow_right'}
+            className="text-[22px]"
+          />
+        </button>
 
         {/* HEADER BẢN ĐỒ — chừa lề phải 56px để không che cụm nút + / − / La bàn của MapLibre */}
 
@@ -1451,7 +1482,7 @@ export default function TripLiveMapPage() {
         {/* CÔNG CỤ DẪN ĐƯỜNG: LỚP BẢN ĐỒ, CÂY XĂNG, ĐỔI TUYẾN, LOA, CAMERA */}
 
         <div
-          className={`absolute right-[72px] left-3 z-[400] flex flex-col items-start gap-2 ${
+          className={`absolute right-[72px] left-3 z-[400] flex flex-col items-start gap-2 md:right-3 md:left-[72px] ${
             navMode && panelOpen ? 'bottom-[58vh] md:bottom-4' : 'bottom-4'
           }`}
         >
@@ -1679,10 +1710,10 @@ export default function TripLiveMapPage() {
           </div>
         </div>
 
-        {/* NÚT ĐIỀU KHIỂN BẢN ĐỒ */}
+        {/* NÚT ĐIỀU KHIỂN BẢN ĐỒ — desktop: dồn sang trái, cạnh sidebar */}
 
         <div
-          className={`absolute right-3.5 z-[400] flex flex-col gap-2.5 ${
+          className={`absolute right-3.5 z-[400] flex flex-col gap-2.5 md:right-auto md:left-3.5 ${
             navMode && panelOpen ? 'bottom-[58vh] md:bottom-4' : 'bottom-4'
           }`}
         >
@@ -1693,7 +1724,7 @@ export default function TripLiveMapPage() {
                 onClick={() => setPanelOpen((open) => !open)}
                 aria-label={panelOpen ? 'Ẩn thanh thông tin' : 'Hiện thanh thông tin'}
                 aria-pressed={panelOpen}
-                className={`flex h-[47px] w-[47px] items-center justify-center rounded-[17px] shadow-md ${
+                className={`flex h-[47px] w-[47px] items-center justify-center rounded-[17px] shadow-md md:hidden ${
                   panelOpen ? 'bg-[#0E7490] text-white' : 'bg-white text-[#0E7490]'
                 }`}
               >
@@ -1740,12 +1771,17 @@ export default function TripLiveMapPage() {
 
       <div
         className={`relative z-10 min-w-0 bg-white px-[17px] pb-5 pt-2.5 ${
+          // Mobile: bottom sheet (dẫn đường) hoặc khối cuộn bên dưới bản đồ
           navMode
             ? panelOpen
-              ? 'absolute inset-x-0 bottom-0 z-[600] max-h-[55vh] overflow-y-auto rounded-t-[27px] shadow-[0_-6px_18px_rgba(0,0,0,0.15)] md:static md:inset-auto md:z-10 md:h-full md:max-h-none md:w-[380px] md:shrink-0 md:rounded-none md:shadow-[-6px_0_18px_rgba(0,0,0,0.1)]'
+              ? 'absolute inset-x-0 bottom-0 z-[600] max-h-[55vh] overflow-y-auto rounded-t-[27px] shadow-[0_-6px_18px_rgba(0,0,0,0.15)]'
               : 'hidden'
-            : '-mt-5 rounded-t-[27px] shadow-[0_-6px_18px_rgba(0,0,0,0.08)] md:mt-0 md:rounded-[20px] md:shadow-none'
-        }`}
+            : '-mt-5 rounded-t-[27px] shadow-[0_-6px_18px_rgba(0,0,0,0.08)]'
+        } ${
+          // Desktop: sidebar bên trái, cao hết thân trang, cuộn riêng
+          // Đóng: trượt sang trái ra khỏi khung (margin âm) giống Google Maps, bản đồ giãn ra theo
+          'md:static md:inset-auto md:z-10 md:order-first md:mt-0 md:block md:h-full md:max-h-none md:w-[400px] md:shrink-0 md:overflow-y-auto md:rounded-none md:border-r md:border-[#E6EEF1] md:px-5 md:pt-4 md:shadow-[6px_0_18px_rgba(8,47,73,0.06)] md:transition-[margin-left,visibility] md:duration-300 md:ease-in-out xl:w-[420px]'
+        } ${sidebarOpen ? 'md:visible md:ml-0' : 'md:invisible md:-ml-[400px] xl:-ml-[420px]'}`}
       >
         <span className="mx-auto mb-3.5 block h-[5px] w-[43px] rounded-full bg-[#DBE6E8] md:hidden" />
 
@@ -1822,7 +1858,10 @@ export default function TripLiveMapPage() {
         {/* TRẠNG THÁI GPS */}
 
         <p className="mt-3 flex flex-wrap items-center gap-1 text-[11px] font-semibold text-[#526C7D]">
-          <Icon name="my_location" className="text-[17px] text-[#0E7490]" />
+          <Icon
+            name={tracker.searching ? 'progress_activity' : 'my_location'}
+            className={`text-[17px] text-[#0E7490] ${tracker.searching ? 'animate-spin' : ''}`}
+          />
 
           {gpsMessage}
         </p>
@@ -1858,71 +1897,57 @@ export default function TripLiveMapPage() {
                 Tuyến đường Goong
               </span>
 
-              {/* CHỌN PHƯƠNG TIỆN */}
-
-              <select
-                aria-label="Phương tiện chỉ đường"
-                value={vehicle}
-                onChange={(event) => {
-                  setVehicle(event.target.value as GoongVehicle);
-
-                  setRoute(null);
-                  lastRouteRequest.current = null;
-                }}
-                className="rounded-xl border border-[#CEE6E8] bg-white px-2 py-1.5 text-[11px] font-bold text-[#14364F]"
-              >
-                {VEHICLES.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
+              {routeLoading && (
+                <span className="text-[10.5px] font-semibold text-[#617388]">Đang tính...</span>
+              )}
             </div>
 
-            {/* CHỌN TUYẾN ĐƯỜNG THAY THẾ */}
+            {/* CHỌN PHƯƠNG TIỆN — hàng icon kiểu Google Maps, thời gian dưới mỗi icon */}
 
-            {!detourStop && allMainRoutes.length > 1 && (
-              <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1">
-                {allMainRoutes.map((item, idx) => {
-                  const active = idx === selectedRouteIndex;
-                  const diffMin = Math.round(
-                    (item.durationSeconds - allMainRoutes[0].durationSeconds) / 60,
-                  );
+            <div role="radiogroup" aria-label="Phương tiện chỉ đường" className="mt-2.5 flex gap-1">
+              {VEHICLES.map((item) => {
+                const active = item.value === vehicle;
+                const eta = vehicleEta[item.value];
+                const known = eta && eta.itemId === pendingStop.itemId ? eta.seconds : null;
 
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => chooseAlternativeRoute(idx)}
-                      className={`shrink-0 rounded-xl border px-3 py-1.5 text-left transition ${
+                return (
+                  <button
+                    key={item.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    title={item.label}
+                    onClick={() => {
+                      if (active) return;
+
+                      setVehicle(item.value);
+
+                      setRoute(null);
+                      lastRouteRequest.current = null;
+                    }}
+                    className="group flex w-[72px] flex-col items-center gap-1 rounded-xl py-1"
+                  >
+                    <span
+                      className={`flex h-8 w-14 items-center justify-center rounded-full transition-colors ${
                         active
-                          ? 'border-[#0891B2] bg-white shadow-xs'
-                          : 'border-[#D6EDEF] bg-white/60 hover:bg-white'
+                          ? 'bg-[#BDEAF0] text-[#0B4F5E]'
+                          : 'text-[#3C5566] group-hover:bg-[#E3F3F5]'
                       }`}
                     >
-                      <p
-                        className={`text-[10.5px] font-bold ${
-                          active ? 'text-[#0E7490]' : 'text-[#557080]'
-                        }`}
-                      >
-                        {idx === 0 ? 'Tuyến nhanh nhất' : `Tuyến ${idx + 1}`}
-                      </p>
-                      <p className="text-[12px] font-extrabold text-[#14364F]">
-                        {item.durationText || formatSeconds(item.durationSeconds)}
-                      </p>
-                      <p className="text-[10.5px] text-[#617388]">
-                        {item.distanceText || formatMeters(item.distanceMeters)}
-                        {idx > 0 && diffMin > 0
-                          ? ` (+${diffMin}p)`
-                          : idx > 0 && diffMin < 0
-                            ? ` (${diffMin}p)`
-                            : ''}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+                      <Icon name={item.icon} className="text-[22px]" />
+                    </span>
+
+                    <span
+                      className={`text-[11px] leading-none ${
+                        active ? 'font-extrabold text-[#14364F]' : 'font-semibold text-[#557080]'
+                      }`}
+                    >
+                      {known !== null ? shortDuration(known) : item.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
             {/* KHOẢNG CÁCH VÀ THỜI GIAN */}
 
@@ -1952,7 +1977,7 @@ export default function TripLiveMapPage() {
                 <p className="font-extrabold">Vị trí GPS có vẻ không đúng</p>
 
                 <p className="mt-0.5">
-                  {`Trình duyệt báo bạn đang ở (${tracker.rejected[0].toFixed(2)}, ${tracker.rejected[1].toFixed(2)}), ngoài Việt Nam. Có thể do VPN, giả lập vị trí hoặc định vị theo IP. Hãy thử lại hoặc chọn vị trí của bạn trên bản đồ.`}
+                  {`Trình duyệt báo bạn đang ở (${tracker.rejected[0].toFixed(2)}, ${tracker.rejected[1].toFixed(2)}), ngoài Việt Nam. Có thể do VPN, giả lập vị trí hoặc định vị theo IP. Hệ thống vẫn đang tiếp tục dò lại GPS.`}
                 </p>
               </div>
             )}
@@ -1995,87 +2020,29 @@ export default function TripLiveMapPage() {
               </div>
             )}
 
-            {!myLocation && !tracker.suspicious && appSettings.locationEnabled && (
-              <p className="mt-1 text-[11px] text-[#BD4F4F]">Chưa có GPS nên chưa thể chỉ đường.</p>
+            {tracker.searching && !tracker.suspicious && (
+              <p className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-[#0E7490]">
+                <Icon name="progress_activity" className="animate-spin text-[15px]" />
+                Đang lấy vị trí chính xác để chỉ đường...
+              </p>
             )}
 
-            {/* NÚT TÍNH LẠI TUYẾN — xoay icon khi đang tải + nhấn nhún mượt */}
+            {/* BẮT ĐẦU / THOÁT DẪN ĐƯỜNG — chỉ bật được khi đã có vị trí GPS */}
 
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={refreshRoute}
-                disabled={routeLoading || detourLoading}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white px-3 py-2 text-[11px] font-extrabold text-[#0E7490] transition-all hover:bg-[#ECF7F9] active:scale-95 disabled:cursor-wait disabled:opacity-65"
-              >
-                <Icon
-                  name="refresh"
-                  className={`text-[16px] ${routeLoading || detourLoading ? 'animate-spin' : ''}`}
-                />
-                {routeLoading || detourLoading ? 'Đang tính...' : 'Tính lại đường'}
-              </button>
+            <button
+              type="button"
+              onClick={navMode ? stopNavigation : startNavigation}
+              disabled={!navMode && !myLocation}
+              className={`mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-2xl text-[13px] font-extrabold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${
+                navMode
+                  ? 'border border-[#F3C7C7] bg-white text-[#C24141] hover:bg-[#FDF2F2]'
+                  : 'bg-[#0E7490] text-white shadow-[0_6px_14px_rgba(14,116,144,0.25)] hover:bg-[#0B5F77]'
+              }`}
+            >
+              <Icon name={navMode ? 'close' : 'navigation'} filled={!navMode} className="text-[19px]" />
+              {navMode ? 'Thoát dẫn đường' : 'Bắt đầu dẫn đường'}
+            </button>
 
-              {/* Khi đã có GPS thật thì đổi sang trạng thái tích xanh "Đã lấy GPS" cho dễ nhận biết */}
-              <button
-                type="button"
-                onClick={focusMyPosition}
-                className={`inline-flex items-center gap-1 rounded-full px-3 py-2 text-[11px] font-extrabold transition-all active:scale-95 ${
-                  myLocation && !tracker.manual
-                    ? 'border border-[#A7F3D0] bg-[#ECFDF5] text-[#0F766E]'
-                    : 'bg-white text-[#0E7490]'
-                }`}
-              >
-                <Icon
-                  name={myLocation && !tracker.manual ? 'check_circle' : 'my_location'}
-                  filled={Boolean(myLocation && !tracker.manual)}
-                  className={`text-[16px] ${myLocation && !tracker.manual ? 'text-[#10B981]' : ''}`}
-                />
-                {myLocation && !tracker.manual ? 'Đã lấy GPS' : 'Lấy GPS'}
-              </button>
-
-              {myLocation && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (navMode) {
-                      stopNavigation();
-                    } else {
-                      startNavigation();
-                    }
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-full px-3 py-2 text-[11px] font-extrabold ${
-                    navMode ? 'bg-[#0E7490] text-white' : 'bg-white text-[#0E7490]'
-                  }`}
-                >
-                  <Icon name="navigation" className="text-[16px]" />
-
-                  {navMode ? 'Thoát dẫn đường' : 'Bắt đầu dẫn đường'}
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setPicking((value) => !value)}
-                className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-2 text-[11px] font-extrabold text-[#0E7490]"
-              >
-                <Icon name="pin_drop" className="text-[16px]" />
-                Chọn vị trí của tôi
-              </button>
-
-              {tracker.manual && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    lastRouteRequest.current = null;
-                    tracker.clearManual();
-                  }}
-                  className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-2 text-[11px] font-extrabold text-[#0E7490]"
-                >
-                  <Icon name="gps_fixed" className="text-[16px]" />
-                  Dùng GPS thật
-                </button>
-              )}
-            </div>
           </section>
         )}
 
@@ -2248,11 +2215,6 @@ export default function TripLiveMapPage() {
             Về chi tiết lịch trình
           </button>
         )}
-
-        <p className="mt-3 text-center text-[10px] leading-5 text-[#75879A]">
-          Goong cung cấp tuyến và thời gian dự kiến. Bạn tự xác nhận đã đến địa điểm; không tự động
-          đánh dấu chỉ dựa vào GPS.
-        </p>
       </div>
 
       {/* ============================================== */}

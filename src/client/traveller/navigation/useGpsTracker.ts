@@ -8,7 +8,8 @@ import { bearingBetween, distanceBetween, isLikelyInVietnam, type Coordinate } f
  * Trình duyệt chỉ báo vị trí, không đảm bảo đúng: máy tính để bàn thường định vị
  * theo Wi-Fi/IP (sai số hàng trăm mét đến vài km), VPN hoặc công cụ giả lập vị trí
  * có thể đưa ra tọa độ ở nước khác. Hook này:
- *  - bỏ vị trí có sai số quá lớn (trừ khi chờ mãi không có vị trí tốt hơn),
+ *  - bỏ vị trí có sai số quá lớn và cứ tiếp tục dò cho tới khi có vị trí đủ chính xác,
+ *  - tự khởi động lại việc dò khi trình duyệt báo lỗi/quá giờ hoặc bị "treo",
  *  - bỏ vị trí "nhảy" xa bất thường,
  *  - không dùng vị trí nằm ngoài Việt Nam, báo `suspicious` để giao diện cho chọn tay,
  *  - giữ vị trí ổn định khi đứng yên và tính hướng đi từ chuyển động.
@@ -49,6 +50,9 @@ export interface GpsTracker {
 
   manual: boolean;
 
+  /** Đang dò GPS (bật định vị nhưng chưa có vị trí đủ chính xác). */
+  searching: boolean;
+
   /** Bắt đầu lại việc dò GPS từ đầu. */
   retry: () => void;
 
@@ -60,8 +64,11 @@ export interface GpsTracker {
 /** Sai số tối đa chấp nhận ngay (mét). */
 const MAX_ACCURACY_METERS = 500;
 
-/** Chờ bao lâu trước khi chịu dùng vị trí sai số lớn nếu không có gì tốt hơn. */
-const POOR_FIX_FALLBACK_MS = 15_000;
+/** Chưa có vị trí tốt sau ngần này thì khởi động lại watchPosition (một số trình duyệt bị "treo"). */
+const RESTART_IF_NO_FIX_MS = 20_000;
+
+/** Chờ trước khi dò lại sau lỗi (quá giờ, chưa xác định được vị trí). */
+const RETRY_AFTER_ERROR_MS = 2_000;
 
 /** Sai số lớn hơn mức này thì đánh dấu lowAccuracy. */
 const LOW_ACCURACY_METERS = 200;
@@ -96,19 +103,22 @@ function describeError(error: GeolocationPositionError) {
     return 'Thiết bị chưa xác định được vị trí GPS.';
   }
 
-  return 'Lấy GPS quá thời gian chờ. Bạn có thể thử lại.';
+  return 'Lấy GPS quá thời gian chờ.';
 }
 
 export function useGpsTracker(enabled: boolean): GpsTracker {
   const [rawFix, setRawFix] = useState<GpsFix | null>(null);
   const [manualFix, setManualFix] = useState<GpsFix | null>(null);
   const [message, setMessage] = useState('Chưa bật định vị');
+  const [blocked, setBlocked] = useState(false);
   const [rejected, setRejected] = useState<Coordinate | null>(null);
 
   // Tăng lên để khởi động lại việc dò GPS.
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    setBlocked(false);
+
     if (!enabled) {
       setRawFix(null);
       setRejected(null);
@@ -117,23 +127,26 @@ export function useGpsTracker(enabled: boolean): GpsTracker {
     }
 
     if (!('geolocation' in navigator)) {
+      setBlocked(true);
       setMessage('Trình duyệt không hỗ trợ định vị GPS.');
       return;
     }
 
     if (!window.isSecureContext) {
+      setBlocked(true);
       setMessage('GPS yêu cầu HTTPS hoặc localhost.');
       return;
     }
 
-    setMessage('Đang lấy GPS hiện tại...');
+    setMessage('Đang lấy vị trí chính xác...');
     setRawFix(null);
     setRejected(null);
 
     let last: GpsFix | null = null;
-    let bestPoor: Sample | null = null;
     let jumpCandidates: Sample[] = [];
-    let fallbackTimer: number | undefined;
+    let watchId: number | null = null;
+    let retryTimer: number | undefined;
+    let stopped = false;
 
     const publish = (fix: GpsFix) => {
       last = fix;
@@ -200,23 +213,13 @@ export function useGpsTracker(enabled: boolean): GpsTracker {
         return;
       }
 
-      // 2. Sai số quá lớn: chỉ nhớ lại, đợi vị trí tốt hơn.
+      // 2. Sai số quá lớn: không dùng, tiếp tục dò cho tới khi có vị trí đủ chính xác.
       if (sample.accuracy > MAX_ACCURACY_METERS) {
         if (last) return; // đã có vị trí tốt, bỏ qua
 
-        if (!bestPoor || sample.accuracy < bestPoor.accuracy) {
-          bestPoor = sample;
-        }
-
         setMessage(
-          `GPS chưa chính xác (sai số khoảng ${Math.round(sample.accuracy)} m), đang chờ tín hiệu tốt hơn...`,
+          `Đang tìm vị trí chính xác (hiện sai số khoảng ${Math.round(sample.accuracy)} m)...`,
         );
-
-        if (fallbackTimer === undefined) {
-          fallbackTimer = window.setTimeout(() => {
-            if (!last && bestPoor) accept(bestPoor);
-          }, POOR_FIX_FALLBACK_MS);
-        }
 
         return;
       }
@@ -243,19 +246,53 @@ export function useGpsTracker(enabled: boolean): GpsTracker {
       accept(sample);
     };
 
-    const onError = (error: GeolocationPositionError) => {
-      setMessage(describeError(error));
+    const stopWatch = () => {
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      watchId = null;
     };
 
-    const watchId = navigator.geolocation.watchPosition(onPosition, onError, {
-      enableHighAccuracy: true,
-      maximumAge: 2_000,
-      timeout: 20_000,
-    });
+    const startWatch = () => {
+      if (stopped) return;
+      stopWatch();
+      watchId = navigator.geolocation.watchPosition(onPosition, onError, {
+        enableHighAccuracy: true,
+        maximumAge: 2_000,
+        timeout: 20_000,
+      });
+    };
+
+    const restartLater = (delay: number) => {
+      window.clearTimeout(retryTimer);
+      retryTimer = window.setTimeout(startWatch, delay);
+    };
+
+    const onError = (error: GeolocationPositionError) => {
+      // Bị từ chối quyền: dò lại cũng vô ích, chờ người dùng cấp quyền.
+      if (error.code === error.PERMISSION_DENIED) {
+        stopWatch();
+        setBlocked(true);
+        setMessage(describeError(error));
+        return;
+      }
+
+      // Quá giờ / chưa xác định được: giữ vị trí cũ (nếu có) và tự dò lại.
+      if (!last) setMessage(`${describeError(error)} Đang thử lại...`);
+      stopWatch();
+      restartLater(RETRY_AFTER_ERROR_MS);
+    };
+
+    startWatch();
+
+    // Chưa có vị trí tốt thì định kỳ khởi động lại watchPosition cho tới khi có.
+    const watchdog = window.setInterval(() => {
+      if (!last) startWatch();
+    }, RESTART_IF_NO_FIX_MS);
 
     return () => {
-      navigator.geolocation.clearWatch(watchId);
-      window.clearTimeout(fallbackTimer);
+      stopped = true;
+      stopWatch();
+      window.clearTimeout(retryTimer);
+      window.clearInterval(watchdog);
     };
   }, [enabled, attempt]);
 
@@ -289,6 +326,7 @@ export function useGpsTracker(enabled: boolean): GpsTracker {
     suspicious: !manualFix && rejected !== null,
     rejected: manualFix ? null : rejected,
     manual: manualFix !== null,
+    searching: enabled && !blocked && fix === null,
     retry,
     setManual,
     clearManual,

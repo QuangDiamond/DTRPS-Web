@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '@/shared/components';
 import Pagination from '@/shared/components/Pagination';
 import { errorMessage } from '@/client/api/http';
+import { tripFlowApi, type TravelPlanResponse } from '@/client/api/tripFlowApi';
 import { userApi } from '@/client/api/userApi';
 import type { PlaceSummary } from '@/client/api/types';
 import { CLIENT_ROUTES, favoritePlacePath } from '@/client/routePaths';
 import { useTraveller } from '@/client/traveller/travellerContext';
+import { canEditPlan, planStatusInfo } from '@/client/traveller/data/planStatus';
 import { FormAlert, Spinner } from '@/client/ui/Blocks';
-import { ConfirmDialog } from '@/client/ui/Overlay';
+import { ConfirmDialog, Dialog, NoticeToast } from '@/client/ui/Overlay';
+import { useNotice } from '@/client/ui/useNotice';
 
-/** Dùng cùng khuôn PageResponse (items/total/page/size) của toàn dự án, cố định 12 mục/trang */
-const PAGE_SIZE = 12;
+/** Dùng cùng khuôn PageResponse (items/total/page/size) của toàn dự án — 5 cột x 5 hàng/trang */
+const PAGE_SIZE = 25;
 
 type SortMode = 'recent' | 'name';
 type GroupFilter = 'all' | 'lodging' | 'fnb' | 'attraction' | 'shopping';
@@ -31,9 +34,40 @@ const SORT_OPTIONS: { id: SortMode; label: string }[] = [
   { id: 'name', label: 'Tên A - Z' },
 ];
 
-function FavoriteCard({ place, onRemove }: { place: PlaceSummary; onRemove: () => void }) {
+/** Khớp đúng rule ở Backend (TravelPlan.includesProvince): có recommendationOptions thì so theo
+ * provinceCodes; không thì so chuỗi destination với tên/mã tỉnh của địa điểm. */
+function placeMatchesPlan(place: PlaceSummary, plan: TravelPlanResponse): boolean {
+  const provinceCodes = plan.recommendationOptions?.provinceCodes;
+  const placeCode = place.province?.code?.trim().toLowerCase();
+  const placeName = place.province?.name?.trim().toLowerCase();
+
+  if (provinceCodes && provinceCodes.length > 0) {
+    return Boolean(
+      placeCode && provinceCodes.some((code) => code.trim().toLowerCase() === placeCode),
+    );
+  }
+
+  const destination = plan.destination?.trim().toLowerCase();
+  return Boolean(destination && (destination === placeName || destination === placeCode));
+}
+
+function FavoriteCard({
+  place,
+  onRemove,
+  selected,
+  onToggleSelect,
+}: {
+  place: PlaceSummary;
+  onRemove: () => void;
+  selected: boolean;
+  onToggleSelect: () => void;
+}) {
   return (
-    <div className="relative overflow-hidden rounded-[22px] bg-white">
+    <div
+      className={`relative overflow-hidden rounded-[22px] bg-white ${
+        selected ? 'ring-2 ring-[#0E7490]' : ''
+      }`}
+    >
       <Link to={favoritePlacePath(String(place.id))} className="block">
         <div className="relative h-[170px] bg-[#CEE7EA]">
           {place.coverUrl ? (
@@ -53,6 +87,19 @@ function FavoriteCard({ place, onRemove }: { place: PlaceSummary; onRemove: () =
           </span>
         </div>
       </Link>
+      <button
+        type="button"
+        onClick={onToggleSelect}
+        aria-pressed={selected}
+        aria-label={selected ? 'Bỏ chọn địa điểm' : 'Chọn địa điểm để thêm vào chuyến đi'}
+        className={`absolute top-3 left-3 flex h-9 w-9 items-center justify-center rounded-full border-2 ${
+          selected
+            ? 'border-[#0E7490] bg-[#0E7490] text-white'
+            : 'border-white bg-white/70 text-transparent'
+        }`}
+      >
+        <Icon name="check" filled className="text-[18px]" />
+      </button>
       <button
         type="button"
         onClick={onRemove}
@@ -102,6 +149,7 @@ function FavoriteCard({ place, onRemove }: { place: PlaceSummary; onRemove: () =
 
 /** Địa điểm yêu thích — gọi GET /api/users/me/favorites, phân trang bằng PageResponse chung của BE */
 export default function FavoritesPage() {
+  const navigate = useNavigate();
   const { toggleFavorite } = useTraveller();
   const [places, setPlaces] = useState<PlaceSummary[]>([]);
   const [total, setTotal] = useState(0);
@@ -112,10 +160,101 @@ export default function FavoritesPage() {
   const [sortMode, setSortMode] = useState<SortMode>('recent');
   const [removing, setRemoving] = useState<PlaceSummary | null>(null);
 
+  // Các địa điểm đang chọn để thêm vào chuyến đi (có sẵn hoặc tạo mới).
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [showPlanPicker, setShowPlanPicker] = useState(false);
+  const [plans, setPlans] = useState<TravelPlanResponse[] | null>(null);
+  const [plansLoading, setPlansLoading] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [notice, showNotice] = useNotice();
+
+  const toggleSelect = (id: number) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const openPlanPicker = () => {
+    setShowPlanPicker(true);
+    setPlansLoading(true);
+    tripFlowApi
+      .plans()
+      .then((result) => setPlans(result.filter(canEditPlan)))
+      .catch((caught: unknown) => showNotice(errorMessage(caught)))
+      .finally(() => setPlansLoading(false));
+  };
+
+  const addSelectedToPlan = async (plan: TravelPlanResponse) => {
+    if (adding) return;
+
+    const ids = [...selectedIds];
+    const selectedPlaces = ids
+      .map((id) => places.find((item) => item.id === id))
+      .filter((item): item is PlaceSummary => item !== undefined);
+
+    const matching = selectedPlaces.filter((place) => placeMatchesPlan(place, plan));
+    const mismatched = selectedPlaces.filter((place) => !placeMatchesPlan(place, plan));
+
+    if (matching.length === 0) {
+      showNotice(
+        `Không địa điểm nào thuộc ${plan.destination} (điểm đến của "${plan.title}") nên không thêm được. Hãy chọn chuyến đi khác hoặc địa điểm khác.`,
+      );
+      return;
+    }
+
+    setAdding(true);
+    const results = await Promise.allSettled(
+      matching.map((place) => tripFlowApi.addPlace(plan.planId, place.id)),
+    );
+    const failed = results.filter((item) => item.status === 'rejected').length;
+    setAdding(false);
+    setShowPlanPicker(false);
+    setSelectedIds(new Set());
+
+    const mismatchNote =
+      mismatched.length > 0
+        ? ` Đã bỏ qua ${mismatched.length} địa điểm không thuộc ${plan.destination}: ${mismatched
+            .map((item) => item.name)
+            .join(', ')}.`
+        : '';
+
+    navigate(`${CLIENT_ROUTES.TRIP_PLAN_SELECTED}?planId=${plan.planId}`, {
+      state: {
+        notice:
+          (failed === 0
+            ? `Đã thêm ${matching.length} địa điểm vào chuyến đi.`
+            : `Đã thêm ${matching.length - failed}/${matching.length} địa điểm phù hợp.`) +
+          mismatchNote,
+      },
+    });
+  };
+
+  const createFromSelection = () => {
+    const ids = [...selectedIds];
+    const favoriteProvinceCodes = [
+      ...new Set(
+        ids
+          .map((id) => places.find((item) => item.id === id)?.province?.code)
+          .filter((code): code is string => Boolean(code)),
+      ),
+    ];
+    navigate(CLIENT_ROUTES.TRIP_PLAN, {
+      state: { favoritePlaceIds: ids, favoriteProvinceCodes },
+    });
+  };
+
   // Đổi bộ lọc / sắp xếp thì về lại trang 1
   useEffect(() => {
     setPage(1);
   }, [groupFilter, sortMode]);
+
+  // Đổi trang/bộ lọc/sắp xếp thì bỏ chọn (danh sách hiển thị đã đổi)
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [page, groupFilter, sortMode]);
 
   useEffect(() => {
     let active = true;
@@ -150,6 +289,12 @@ export default function FavoritesPage() {
     setPlaces((current) => current.filter((item) => item.id !== place.id));
     setTotal((current) => Math.max(0, current - 1));
     setRemoving(null);
+    setSelectedIds((current) => {
+      if (!current.has(place.id)) return current;
+      const next = new Set(current);
+      next.delete(place.id);
+      return next;
+    });
   };
 
   const hasActiveFilter = groupFilter !== 'all';
@@ -215,7 +360,13 @@ export default function FavoritesPage() {
         <>
           <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {places.map((place) => (
-              <FavoriteCard key={place.id} place={place} onRemove={() => setRemoving(place)} />
+              <FavoriteCard
+                key={place.id}
+                place={place}
+                onRemove={() => setRemoving(place)}
+                selected={selectedIds.has(place.id)}
+                onToggleSelect={() => toggleSelect(place.id)}
+              />
             ))}
           </div>
           {total > PAGE_SIZE && (
@@ -266,18 +417,84 @@ export default function FavoritesPage() {
             <div className="min-w-0">
               <p className="text-[15px] font-extrabold text-[#13364A]">Sẵn sàng lên đường?</p>
               <p className="mt-0.5 text-[11px] text-[#5D7782]">
-                Bạn muốn kết hợp các điểm yêu thích này vào một lịch trình thông minh?
+                {selectedIds.size > 0
+                  ? `Đã chọn ${selectedIds.size} địa điểm — thêm vào chuyến đi có sẵn hoặc tạo chuyến đi mới.`
+                  : 'Bấm vào ô tròn trên mỗi địa điểm để chọn, rồi thêm vào chuyến đi hoặc tạo chuyến đi mới từ đây.'}
               </p>
             </div>
           </div>
-          <Link
-            to={CLIENT_ROUTES.TRIP_PLAN}
-            className="flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-[#0E7490] px-5 text-[13px] font-bold text-white hover:bg-client-primary"
-          >
-            Tạo chuyến đi từ danh sách này
-            <Icon name="arrow_forward" className="text-[18px]" />
-          </Link>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={openPlanPicker}
+              disabled={selectedIds.size === 0}
+              className="flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-white px-4 text-[13px] font-bold text-[#0E7490] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Icon name="playlist_add" className="text-[18px]" />
+              Thêm vào chuyến đi có sẵn
+            </button>
+            <button
+              type="button"
+              onClick={createFromSelection}
+              disabled={selectedIds.size === 0}
+              className="flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-[#0E7490] px-5 text-[13px] font-bold text-white hover:bg-client-primary disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Tạo chuyến đi mới
+              <Icon name="arrow_forward" className="text-[18px]" />
+            </button>
+          </div>
         </div>
+      )}
+
+      {showPlanPicker && (
+        <Dialog label="Chọn chuyến đi để thêm địa điểm" onClose={() => setShowPlanPicker(false)}>
+          <div className="p-5">
+            <h2 className="text-[16px] font-extrabold text-[#13364A]">Thêm vào chuyến đi nào?</h2>
+            <p className="mt-1 text-[12px] text-[#72818C]">
+              {selectedIds.size} địa điểm đã chọn sẽ được thêm vào chuyến đi bạn chọn bên dưới. Chỉ
+              địa điểm cùng tỉnh/thành với chuyến đi mới thêm được — địa điểm khác tỉnh sẽ được báo
+              rõ và bỏ qua.
+            </p>
+            <div className="mt-4 max-h-[50vh] overflow-y-auto">
+              {plansLoading ? (
+                <Spinner />
+              ) : !plans || plans.length === 0 ? (
+                <p className="rounded-2xl bg-[#F8F8FF] p-4 text-center text-[12px] text-[#72818C]">
+                  Bạn chưa có chuyến đi nào còn sửa được (Bản nháp/Đã lên kế hoạch).
+                </p>
+              ) : (
+                <ul className="grid gap-2">
+                  {plans.map((item) => (
+                    <li key={item.planId}>
+                      <button
+                        type="button"
+                        disabled={adding}
+                        onClick={() => void addSelectedToPlan(item)}
+                        className="flex w-full items-center justify-between gap-2 rounded-2xl border border-[#E3E7F0] p-3 text-left hover:border-[#0891B2] disabled:opacity-50"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-extrabold text-[#13364A]">
+                            {item.title}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#72818C]">
+                            {item.destination} · {item.startDate} – {item.endDate}
+                          </p>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-bold ${
+                            planStatusInfo(item.status).className
+                          }`}
+                        >
+                          {planStatusInfo(item.status).label}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </Dialog>
       )}
 
       {removing && (
@@ -290,6 +507,8 @@ export default function FavoritesPage() {
           onClose={() => setRemoving(null)}
         />
       )}
+
+      <NoticeToast message={notice} />
     </div>
   );
 }

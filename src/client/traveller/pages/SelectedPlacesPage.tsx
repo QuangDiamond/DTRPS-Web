@@ -1,6 +1,6 @@
 
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '@/shared/components';
 import { errorMessage } from '@/client/api/http';
 import {
@@ -9,7 +9,8 @@ import {
   type TripPlace,
 } from '@/client/api/tripFlowApi';
 import { CLIENT_ROUTES, suggestionPath } from '@/client/routePaths';
-import { ConfirmDialog } from '@/client/ui/Overlay';
+import { ConfirmDialog, NoticeToast } from '@/client/ui/Overlay';
+import { routeNotice } from '@/client/ui/useNotice';
 import PageBar from '@/client/ui/PageBar';
 
 const numberFormat = new Intl.NumberFormat('vi-VN');
@@ -78,7 +79,15 @@ function InfoChip({
  */
 export default function SelectedPlacesPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
+  const [notice, setNotice] = useState<string | null>(() => routeNotice(location.state));
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   // Lấy planId thật từ URL.
   const rawPlanId = searchParams.get('planId');
@@ -275,6 +284,7 @@ export default function SelectedPlacesPage() {
 
   return (
     <div className="mx-auto max-w-3xl pb-28 md:pb-4">
+      <NoticeToast message={notice} />
 
       {/* HEADER */}
       <PageBar

@@ -166,8 +166,10 @@ export interface SelectedPlacesResponse {
 export interface GenerateItineraryInput {
   title?: string;
   notes?: string;
-}
 
+  originLatitude?: number;
+  originLongitude?: number;
+}
 export interface ItineraryDay {
   dayId: number;
   dayNumber: number;

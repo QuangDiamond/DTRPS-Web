@@ -4,9 +4,6 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '@/shared/components';
 import { errorMessage } from '@/client/api/http';
 import {
-  isLikelyInVietnam,
-} from '@/client/traveller/navigation/geo';
-import {
   tripFlowApi,
   type TravelPlanResponse,
   type TripPlace,
@@ -31,6 +28,12 @@ function tripDayCount(startDate: string, endDate: string): number {
   );
 }
 
+const transportLabels = {
+  CAR: 'Ô tô',
+  MOTORBIKE: 'Xe máy',
+  BOTH: 'Ô tô / Xe máy',
+} as const;
+
 function placeCost(place: TripPlace): string {
   if (place.estimatedCost === null) {
     return 'Chưa có giá tham khảo';
@@ -43,61 +46,6 @@ function placeCost(place: TripPlace): string {
   return `${numberFormat.format(place.estimatedCost)} ${
     place.currency ?? 'VND'
   }`;
-}
-
-interface TripOrigin {
-  originLatitude: number;
-  originLongitude: number;
-}
-
-function getCurrentTripOrigin():
-  Promise<TripOrigin | null> {
-
-  return new Promise((resolve) => {
-
-    if (!navigator.geolocation) {
-      resolve(null);
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-
-      (position) => {
-
-        const {
-          latitude,
-          longitude,
-          accuracy,
-        } = position.coords;
-
-        if (
-          !Number.isFinite(latitude) ||
-          !Number.isFinite(longitude) ||
-          !isLikelyInVietnam([latitude, longitude]) ||
-          !Number.isFinite(accuracy) ||
-          accuracy > 500
-        ) {
-          resolve(null);
-          return;
-        }
-
-        resolve({
-          originLatitude: latitude,
-          originLongitude: longitude,
-        });
-      },
-
-      () => {
-        resolve(null);
-      },
-
-      {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 0,
-      },
-    );
-  });
 }
 
 function InfoChip({
@@ -299,18 +247,12 @@ export default function SelectedPlacesPage() {
     setActionError(null);
 
     try {
-      const origin = await getCurrentTripOrigin();
-
       const generated = await tripFlowApi.generate(
         planId,
         {
-          title: `Lịch trình ${plan.destination}`,
-
-          notes: origin
-            ? 'Lịch trình được tự động sắp xếp dựa trên vị trí xuất phát và các địa điểm đã chọn.'
-            : 'Chưa xác định được vị trí xuất phát. Lịch trình được sắp xếp dựa trên các địa điểm đã chọn.',
-
-          ...(origin ?? {}),
+          title: plan.title,
+          notes:
+            'Lịch trình được tự động sắp xếp từ các địa điểm Traveller đã chọn.',
         },
       );
 
@@ -552,6 +494,12 @@ export default function SelectedPlacesPage() {
                           </span>
                         )}
                       </div>
+
+                      {place.transportSuggestion && (
+                        <p className="mt-2 text-xs font-semibold text-[#0E7490]">
+                          Phương tiện: {transportLabels[place.transportSuggestion]}
+                        </p>
+                      )}
 
                       {/* GIÁ */}
                       <p className="mt-3 text-[12px] font-extrabold text-[#0891B2]">

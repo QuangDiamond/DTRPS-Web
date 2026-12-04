@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Icon } from '@/shared/components';
 import { mapsApi } from '@/client/api/mapsApi';
+import type {
+  GpsTracker,
+} from '@/client/traveller/navigation/useGpsTracker';
 
 import type {
   ItineraryActivity,
@@ -19,6 +22,7 @@ interface DailyItineraryMapProps {
   dayNumber: number;
   activities: ItineraryActivity[];
   vehicle?: GoongVehicle | null;
+  gps: GpsTracker;
 }
 
 interface RouteResult {
@@ -71,6 +75,7 @@ export default function DailyItineraryMap({
                                             dayNumber,
                                             activities,
                                             vehicle,
+                                            gps,
                                           }: DailyItineraryMapProps) {
   const mapRef = useRef<TravelMapHandle>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -310,6 +315,29 @@ export default function DailyItineraryMap({
           />
           Toàn tuyến
         </button>
+        <button
+          type="button"
+          onClick={() => {
+            const coordinate = gps.fix?.coordinate;
+
+            if (coordinate) {
+              mapRef.current?.focus(coordinate, 15);
+            } else {
+              gps.retry();
+            }
+          }}
+          className="inline-flex items-center gap-1
+    rounded-lg border border-[#DBE8EA]
+    bg-white px-2.5 py-2 text-xs font-semibold
+    text-[#0E7490] hover:bg-[#ECF7F9]"
+        >
+          <Icon
+            name="my_location"
+            className="text-[17px]"
+          />
+
+          Vị trí của tôi
+        </button>
       </div>
 
       {/* Bản đồ Goong */}
@@ -322,6 +350,12 @@ export default function DailyItineraryMap({
             center={points[0].coordinate}
             route={missingCount === 0}
             routeCoordinates={routeCoordinates}
+
+            userLocation={gps.fix?.coordinate ?? null}
+            userHeading={gps.fix?.heading ?? null}
+            userAccuracy={gps.fix?.accuracy ?? null}
+            followUser={false}
+
             onSelect={handleSelect}
             className="h-[320px] sm:h-[380px] xl:h-[440px]"
           />
@@ -345,6 +379,29 @@ export default function DailyItineraryMap({
 
       {/* Trạng thái và chú thích tuyến đường */}
       <div className="space-y-2 border-t border-[#E5EDED] p-3 text-xs text-[#61757A]">
+        <div
+          className={`flex items-center gap-2 rounded-lg p-2 ${
+            gps.fix && !gps.fix.lowAccuracy
+              ? 'bg-blue-50 text-blue-700'
+              : 'bg-amber-50 text-amber-700'
+          }`}
+        >
+          <Icon
+            name={gps.fix ? 'my_location' : 'location_searching'}
+            className="text-[18px]"
+          />
+
+          <span>
+    {gps.message}
+  </span>
+        </div>
+
+        {gps.fix && (
+          <p className="flex items-center gap-2">
+            <span className="h-2.5 w-2.5 rounded-full bg-blue-600" />
+            Vị trí hiện tại của bạn
+          </p>
+        )}
         {loading && (
           <p className="flex items-center gap-2 text-[#0E7490]">
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#B2D9DD] border-t-[#0E7490]" />

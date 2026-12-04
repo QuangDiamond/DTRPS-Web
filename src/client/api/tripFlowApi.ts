@@ -66,6 +66,7 @@ export interface TravelPlanResponse extends CreateTravelPlanInput {
 }
 
 export interface TripPlace {
+  transportSuggestion?: 'CAR' | 'MOTORBIKE' | 'BOTH' | null;
   categoryGroup?: string | null;
   placeId: number;
   name: string;
@@ -166,8 +167,10 @@ export interface SelectedPlacesResponse {
 export interface GenerateItineraryInput {
   title?: string;
   notes?: string;
-}
 
+  originLatitude?: number;
+  originLongitude?: number;
+}
 export interface ItineraryDay {
   dayId: number;
   dayNumber: number;

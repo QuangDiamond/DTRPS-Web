@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '@/shared/components';
 import NotificationBell from '@/shared/components/NotificationBell';
 import { useClientLive } from '@/client/live/clientLiveContext';
@@ -152,6 +152,8 @@ function AccountMenu({ partnerMode }: { partnerMode: boolean }) {
 /** Khung chung: du khách thấy menu du khách, tài khoản đối tác thấy menu đối tác (không chuyển qua lại) */
 export default function ClientShell() {
   const { pathname } = useLocation();
+  // Trang bản đồ trực tiếp: bản đồ + sidebar chiếm trọn phần thân dưới header, không cuộn trang
+  const fullBleed = matchPath(CLIENT_ROUTES.ITINERARY_LIVE, pathname) !== null;
   const navigate = useNavigate();
   const { lang, toggleLang, t } = useClientI18n();
   const mainRef = useRef<HTMLElement>(null);
@@ -322,10 +324,16 @@ export default function ClientShell() {
     }`;
 
   return (
-    <div className="min-h-screen bg-client-bg pb-20 md:pb-10">
+    <div
+      className={
+        fullBleed
+          ? 'flex h-dvh flex-col overflow-hidden bg-client-bg pb-[62px] md:pb-0'
+          : 'min-h-screen bg-client-bg pb-20 md:pb-10'
+      }
+    >
       {/* Topbar giữ nguyên nền #0891B2; cuộn xuống chuyển sang kính mờ (backdrop-blur) + bóng sâu */}
       <header
-        className={`sticky top-0 z-30 border-b transition-all duration-300 ${
+        className={`sticky top-0 z-30 shrink-0 border-b transition-all duration-300 ${
           scrolled
             ? 'border-white/15 bg-[#0891B2]/92 shadow-[0_8px_24px_rgba(8,47,73,0.22)] backdrop-blur-md'
             : 'border-transparent bg-[#0891B2] shadow-[0_2px_12px_rgba(8,47,73,0.18)]'
@@ -441,10 +449,13 @@ export default function ClientShell() {
 
       <SiteAnnouncementBanner partnerMode={partnerMode} />
 
-      <main ref={mainRef} className="w-full px-4 pt-6 md:px-6 lg:px-10">
+      <main
+        ref={mainRef}
+        className={fullBleed ? 'min-h-0 w-full flex-1' : 'w-full px-4 pt-6 md:px-6 lg:px-10'}
+      >
         <Suspense fallback={<Spinner />}>
           {/* Hiệu ứng chuyển trang mượt (.page-enter trong index.css) mỗi khi đổi route */}
-          <div key={pathname} className="page-enter">
+          <div key={pathname} className={fullBleed ? 'page-enter h-full' : 'page-enter'}>
             <Outlet />
           </div>
         </Suspense>

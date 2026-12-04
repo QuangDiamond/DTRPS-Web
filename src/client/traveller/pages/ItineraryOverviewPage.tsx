@@ -28,7 +28,8 @@ import { ConfirmDialog, NoticeToast } from '@/client/ui/Overlay';
 import { useNotice } from '@/client/ui/useNotice';
 import Avatar from '@/client/traveller/components/Avatar';
 import TripFeedbackModal from '@/client/traveller/components/TripFeedbackModal';
-import WeatherForecastStrip from '@/client/traveller/components/WeatherForecastStrip';
+import { weatherApi, type DailyForecast, type HourlyForecast } from '@/client/api/weatherApi';
+import { weatherIconName } from '@/client/weather/weatherIcons';
 
 /** Thời gian chờ trước khi tự hiện modal đánh giá chuyến đi */
 const FEEDBACK_PROMPT_DELAY_MS = 1_000;
@@ -101,6 +102,18 @@ function addDaysIso(iso: string, offsetDays: number): string {
 
 function formatTime(value: string | null) {
   return value ? value.slice(0, 5) : '--:--';
+}
+
+/** Dự báo của giờ gần nhất với giờ bắt đầu hoạt động (vd: 10:33 → khớp giờ 11:00). */
+function findHourlyForecast(
+  hours: HourlyForecast[],
+  startTime: string | null,
+): HourlyForecast | null {
+  if (!startTime) return null;
+  const [h, m] = startTime.split(':').map(Number);
+  if (Number.isNaN(h)) return null;
+  const roundedHour = (h + (m >= 30 ? 1 : 0)) % 24;
+  return hours.find((item) => Number(item.time.slice(0, 2)) === roundedHour) ?? null;
 }
 
 /** Tự gợi ý khung giờ nối tiếp sau hoạt động cuối cùng trong ngày (mặc định 09:00 – 11:00). */
@@ -219,6 +232,8 @@ function DayCard({
   planId,
   currency,
   vehicle,
+  dailyForecast,
+  hourlyForecast,
   dayExecutionStatus,
   starting,
   canStart,
@@ -231,6 +246,8 @@ function DayCard({
   planId: number;
   currency: string;
   vehicle?: GoongVehicle | null;
+  dailyForecast?: DailyForecast[];
+  hourlyForecast?: HourlyForecast[];
   dayExecutionStatus?: string;
   starting?: boolean;
   canStart?: boolean;
@@ -239,6 +256,8 @@ function DayCard({
   onEdit?: (activity: ItineraryActivity, mode: EditMode) => void;
   onAdd?: () => void;
 }) {
+  const todayForecast = dailyForecast?.find((item) => item.date === day.visitDate) ?? null;
+  const todayHours = (hourlyForecast ?? []).filter((item) => item.date === day.visitDate);
   const activities = [...day.activities].sort((a, b) => a.itemOrder - b.itemOrder);
   const totalTravelMinutes = activities.reduce(
     (sum, activity) =>
@@ -277,7 +296,7 @@ function DayCard({
   return (
     <section
       id={`itinerary-day-${day.dayId}`}
-      className="scroll-mt-24 rounded-[24px] border border-[#E2EAEA] bg-white shadow-[0_6px_26px_rgba(8,47,73,0.04)]"
+      className="min-w-0 scroll-mt-24 rounded-[24px] border border-[#E2EAEA] bg-white shadow-[0_6px_26px_rgba(8,47,73,0.04)]"
     >
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E9EFEF] px-5 py-5 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
@@ -324,6 +343,22 @@ function DayCard({
           </div>
         </div>
         <div className="text-right">
+          {todayForecast && (
+            <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[#D6EDEF] bg-[#F4FBFB] px-3 py-1.5 text-xs font-bold text-[#0E7490]">
+              <Icon
+                name={weatherIconName(todayForecast.weatherCode)}
+                filled
+                className="text-[18px] text-[#3B6FD8]"
+              />
+              {todayForecast.temperatureMax !== null
+                ? `${Math.round(todayForecast.temperatureMax)}°`
+                : '--'}
+              {' / '}
+              {todayForecast.temperatureMin !== null
+                ? `${Math.round(todayForecast.temperatureMin)}°`
+                : '--'}
+            </span>
+          )}
           <p className="text-xs text-[#61757A]">Chi phí dự kiến</p>
           <p className="mt-1 text-sm font-extrabold text-[#0891B2]">
             {formatMoney(day.estimatedCost, currency)}
@@ -472,13 +507,14 @@ function DayCard({
                 {/* Thẻ hoạt động có hiệu ứng nâng nhẹ + ảnh địa điểm zoom mượt khi hover */}
                 <div className="rounded-2xl border border-[#E5EDED] bg-[#FCFDFD] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#9FD4DB] hover:bg-white hover:shadow-[0_10px_24px_rgba(8,47,73,0.07)] sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold tabular-nums ${
-                        !activity.startTime || !activity.endTime
-                          ? 'bg-amber-100 text-amber-800'
-                          : 'bg-[#E8F4F6] text-[#0E7490]'
-                      }`}
-                    >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold tabular-nums ${
+                          !activity.startTime || !activity.endTime
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-[#E8F4F6] text-[#0E7490]'
+                        }`}
+                      >
   <Icon
     name={
       !activity.startTime || !activity.endTime
@@ -488,10 +524,28 @@ function DayCard({
     className="text-[16px]"
   />
 
-                      {activity.startTime && activity.endTime
-                        ? `${formatTime(activity.startTime)} – ${formatTime(activity.endTime)}`
-                        : 'Chưa có khung giờ phù hợp'}
+                        {activity.startTime && activity.endTime
+                          ? `${formatTime(activity.startTime)} – ${formatTime(activity.endTime)}`
+                          : 'Chưa có khung giờ phù hợp'}
 </span>
+
+                      {(() => {
+                        const hourForecast = findHourlyForecast(todayHours, activity.startTime);
+                        if (!hourForecast) return null;
+                        return (
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-[#F4FBFB] px-2.5 py-1.5 text-xs font-bold text-[#0E7490]">
+                            <Icon
+                              name={weatherIconName(hourForecast.weatherCode)}
+                              filled
+                              className="text-[16px] text-[#3B6FD8]"
+                            />
+                            {hourForecast.temperature !== null
+                              ? `${Math.round(hourForecast.temperature)}°`
+                              : '--'}
+                          </span>
+                        );
+                      })()}
+                    </div>
                     <span className="text-xs font-bold text-[#163142]">
                       {formatMoney(activity.estimatedCost, currency)}
                     </span>
@@ -1675,6 +1729,48 @@ export default function ItineraryOverviewPage() {
   }, [planId, validPlanId, retryCount]);
 
   // =============================================
+  // DỰ BÁO THỜI TIẾT THEO TỪNG NGÀY
+  //
+  // Lấy 1 lần cho cả lịch trình, mỗi DayCard tự lọc
+  // đúng ngày của mình theo visitDate.
+  // =============================================
+
+  const [weatherDaily, setWeatherDaily] = useState<DailyForecast[]>([]);
+  const [weatherHourly, setWeatherHourly] = useState<HourlyForecast[]>([]);
+
+  useEffect(() => {
+    const itineraryId = overview?.itineraryId;
+
+    if (!itineraryId) {
+      setWeatherDaily([]);
+      setWeatherHourly([]);
+      return;
+    }
+
+    let active = true;
+
+    weatherApi
+      .forItinerary(itineraryId)
+      .then((result) => {
+        if (!active) return;
+        // Lấy đại diện 1 địa điểm có dữ liệu — lịch trình nhiều điểm nhưng cùng khu vực/khung ngày.
+        const place = result.places.find((item) => item.daily.length > 0);
+        setWeatherDaily(place?.daily ?? []);
+        setWeatherHourly(place?.hourly ?? []);
+      })
+      .catch(() => {
+        if (active) {
+          setWeatherDaily([]);
+          setWeatherHourly([]);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [overview?.itineraryId]);
+
+  // =============================================
   // TỰ ĐỘNG HIỆN MODAL ĐÁNH GIÁ CHUYẾN ĐI
   //
   // Chỉ khi kế hoạch COMPLETED và khách chưa đánh
@@ -1955,8 +2051,6 @@ export default function ItineraryOverviewPage() {
             </div>
           </section>
 
-          <WeatherForecastStrip itineraryId={overview.itineraryId} />
-
           <div className="mt-4 grid grid-cols-2 gap-3 sm:mt-5 sm:gap-4 lg:grid-cols-4">
             <SummaryCard icon="calendar_month" label="Thời lượng" value={`${days.length} ngày`} />
             <SummaryCard icon="place" label="Hoạt động" value={`${totalActivities} địa điểm`} />
@@ -2024,7 +2118,7 @@ export default function ItineraryOverviewPage() {
                   Lịch trình chưa có ngày hoặc hoạt động nào.
                 </div>
               ) : (
-                <div className="grid gap-5">
+                <div className="grid min-w-0 gap-5">
                   {days.map((day) => (
                     <DayCard
                       key={day.dayId}
@@ -2032,6 +2126,8 @@ export default function ItineraryOverviewPage() {
                       planId={overview.planId}
                       currency={currency}
                       vehicle={routeVehicle}
+                      dailyForecast={weatherDaily}
+                      hourlyForecast={weatherHourly}
                       dayExecutionStatus={dayStatuses[day.dayNumber]}
                       starting={startingDay === day.dayNumber}
                       canStart={canStartTrip && overview.status === 'ACTIVE'}

@@ -250,7 +250,7 @@ export default function SelectedPlacesPage() {
       const generated = await tripFlowApi.generate(
         planId,
         {
-          title: `Lịch trình ${plan.destination}`,
+          title: plan.title,
           notes:
             'Lịch trình được tự động sắp xếp từ các địa điểm Traveller đã chọn.',
         },

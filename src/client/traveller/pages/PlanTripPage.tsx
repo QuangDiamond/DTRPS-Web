@@ -61,22 +61,26 @@ function SectionCard({
                        subtitle,
                        right,
                        children,
+                       className,
                      }: {
   icon: string;
   title: string;
-  subtitle: string;
+  subtitle?: string;
   right?: ReactNode;
   children: ReactNode;
+  className?: string;
 }) {
   return (
-    <section className="min-w-0 rounded-2xl border border-[#DDECEF] bg-white p-4 shadow-sm">
+    <section
+      className={`min-w-0 rounded-2xl border border-[#DDECEF] bg-white p-4 shadow-sm ${className ?? ''}`}
+    >
       <div className="mb-3 flex items-center">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E1F9FB] text-[#0E7490]">
           <Icon name={icon} className="text-[19px]" />
         </span>
         <div className="ml-2.5 min-w-0 flex-1">
           <h2 className="text-[14px] font-extrabold text-[#13364A]">{title}</h2>
-          <p className="text-[11px] text-[#72818C]">{subtitle}</p>
+          {subtitle && <p className="text-[11px] text-[#72818C]">{subtitle}</p>}
         </div>
         {right}
       </div>
@@ -118,6 +122,7 @@ export default function PlanTripPage() {
   const navigate = useNavigate();
   const { startPlan } = useTraveller();
 
+  const [tripNameInput, setTripNameInput] = useState('');
   const [provinces, setProvinces] = useState<ReferenceItem[]>([]);
   const [provincesFailed, setProvincesFailed] = useState(false);
   const [provinceCodes, setProvinceCodes] = useState<string[]>([]);
@@ -209,6 +214,10 @@ export default function PlanTripPage() {
     if (submitting) return;
     setError(null);
 
+    if (!tripNameInput.trim()) {
+      setError('Hãy đặt tên cho chuyến đi.');
+      return;
+    }
     if (destinations.length === 0) {
       setError('Hãy chọn điểm đến.');
       return;
@@ -252,7 +261,7 @@ export default function PlanTripPage() {
     setSubmitting(true);
     try {
       const saved = await tripFlowApi.createPlan({
-        title: `Du lịch ${destinationName} ${days} ngày`.slice(0, 255),
+        title: tripNameInput.trim().slice(0, 255),
         destination: destinations[0].name,
         recommendationOptions: { provinceCodes, transports, dining, lodgingCodes, priority },
         startDate: toInputDate(startDate),
@@ -292,6 +301,20 @@ export default function PlanTripPage() {
       <PageBar title="Lập kế hoạch chuyến đi" backTo={CLIENT_ROUTES.TRIPS} />
 
       <div className="mt-3 grid gap-3 md:grid-cols-2">
+        {/* TÊN CHUYẾN ĐI */}
+        <SectionCard icon="edit" title="Đặt tên chuyến đi" className="md:col-span-2">
+          <input
+            type="text"
+            required
+            value={tripNameInput}
+            onChange={(event) => setTripNameInput(event.target.value)}
+            maxLength={255}
+            aria-label="Tên chuyến đi"
+            aria-required="true"
+            className="h-12 w-full rounded-2xl border border-[#E3E7F0] bg-[#F8F8FF] px-3 text-sm font-bold text-[#13364A]"
+          />
+        </SectionCard>
+
         {/* ĐIỂM ĐẾN */}
         <SectionCard
           icon="location_on"

@@ -79,7 +79,6 @@ export default function GeneratingTripPage() {
   const [plan, setPlan] = useState<TravelPlanResponse | null>(null);
   const [planLoaded, setPlanLoaded] = useState(false);
   const [placesLoaded, setPlacesLoaded] = useState(false);
-  const [candidateCount, setCandidateCount] = useState<number | null>(null);
   
 const [recommendation, setRecommendation] =
   useState<AiRecommendationResponse | null>(null);
@@ -116,7 +115,6 @@ const [recommendation, setRecommendation] =
     setPlanLoaded(false);
    
 setPlacesLoaded(false);
-setCandidateCount(null);
 setRecommendation(null);
 setError(null);
 
@@ -133,7 +131,6 @@ const recommended = await tripFlowApi.recommendedPlaces(planId);
 if (!active) return;
 
 setRecommendation(recommended);
-setCandidateCount(recommended.items.length);
 setPlacesLoaded(true);
 
       } catch (caught: unknown) {
@@ -194,10 +191,7 @@ const openSuggestions = () => {
         {error ? (
           'Kế hoạch đã lưu nếu bước xác nhận bên dưới đã hoàn tất. Bạn có thể thử tải lại danh sách.'
         ) : plan ? (
-          <>
-            Đang chuẩn bị danh sách địa điểm phù hợp với sở thích của bạn tại{' '}
-            <b className="text-[#0891B2]">{plan.destination}</b>.
-          </>
+          'Đang chuẩn bị danh sách địa điểm phù hợp với chuyến đi của bạn.'
         ) : (
           'Đang xác nhận thông tin chuyến đi đã lưu trên hệ thống.'
         )}
@@ -305,20 +299,15 @@ const openSuggestions = () => {
       {plan && (
         <div className="mt-4 flex items-center rounded-[18px] border border-[#ECEFF5] p-3">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#EBEDFF] text-[#0891B2]">
-            <Icon name="location_on" className="text-[22px]" />
+            <Icon name="calendar_month" className="text-[22px]" />
           </span>
           <div className="ml-3 min-w-0 flex-1">
             <p className="truncate text-[14px] font-extrabold text-[#13364A]">
-              {plan.destination}
+              Thông tin chuyến đi
             </p>
             <p className="text-[11px] text-[#72818C]">
               {plan.startDate} – {plan.endDate} • {plan.groupSize} người
             </p>
-            {candidateCount !== null && (
-              <p className="mt-1 text-[11px] text-[#0891B2]">
-                {candidateCount} địa điểm được SmartTravel gợi ý
-              </p>
-            )}
           </div>
         </div>
       )}

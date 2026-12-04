@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '@/shared/components';
 import { errorMessage } from '@/client/api/http';
 import { referenceApi } from '@/client/api/referenceApi';
@@ -120,12 +120,28 @@ function StepperButton({
 /** Tạo Travel Plan từ dữ liệu thật. AI chỉ đề xuất, Backend xếp lịch sau khi chọn địa điểm. */
 export default function PlanTripPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { startPlan } = useTraveller();
+
+  // Tạo chuyến đi từ các địa điểm Yêu thích đã chọn (FavoritesPage) — thêm thẳng vào sau khi tạo,
+  // bỏ qua bước gợi ý AI vì khách đã tự chọn địa điểm rồi.
+  const favoritePlaceIds: number[] = Array.isArray(
+    (location.state as { favoritePlaceIds?: unknown } | null)?.favoritePlaceIds,
+  )
+    ? (location.state as { favoritePlaceIds: number[] }).favoritePlaceIds
+    : [];
+
+  // Tỉnh/thành của các địa điểm yêu thích đã chọn — điền sẵn vào Điểm đến, vẫn chọn thêm được.
+  const favoriteProvinceCodes: string[] = Array.isArray(
+    (location.state as { favoriteProvinceCodes?: unknown } | null)?.favoriteProvinceCodes,
+  )
+    ? (location.state as { favoriteProvinceCodes: string[] }).favoriteProvinceCodes
+    : [];
 
   const [tripNameInput, setTripNameInput] = useState('');
   const [provinces, setProvinces] = useState<ReferenceItem[]>([]);
   const [provincesFailed, setProvincesFailed] = useState(false);
-  const [provinceCodes, setProvinceCodes] = useState<string[]>([]);
+  const [provinceCodes, setProvinceCodes] = useState<string[]>(() => favoriteProvinceCodes);
   const [transports, setTransports] = useState<TripTransport[]>(['car']);
   const [dining, setDining] = useState<TripRecommendationOptions['dining']>('ANY');
   const [lodgingCodes, setLodgingCodes] = useState<string[]>([]);
@@ -288,6 +304,24 @@ export default function PlanTripPage() {
         interests,
       });
 
+      if (favoritePlaceIds.length > 0) {
+        // Khách đã tự chọn địa điểm từ Yêu thích — thêm thẳng vào, bỏ qua bước gợi ý AI.
+        const results = await Promise.allSettled(
+          favoritePlaceIds.map((placeId) => tripFlowApi.addPlace(saved.planId, placeId)),
+        );
+        const failed = results.filter((item) => item.status === 'rejected').length;
+
+        navigate(`${CLIENT_ROUTES.TRIP_PLAN_SELECTED}?planId=${saved.planId}`, {
+          state: {
+            notice:
+              failed === 0
+                ? `Đã tạo chuyến đi và thêm ${favoritePlaceIds.length} địa điểm yêu thích.`
+                : `Đã tạo chuyến đi, thêm được ${favoritePlaceIds.length - failed}/${favoritePlaceIds.length} địa điểm yêu thích (phần còn lại khác tỉnh/thành).`,
+          },
+        });
+        return;
+      }
+
       navigate(`${CLIENT_ROUTES.TRIP_GENERATING}?planId=${saved.planId}`);
     } catch (caught) {
       setError(errorMessage(caught));
@@ -299,6 +333,15 @@ export default function PlanTripPage() {
   return (
     <div className="mx-auto max-w-5xl pb-36 md:pb-6">
       <PageBar title="Lập kế hoạch chuyến đi" backTo={CLIENT_ROUTES.TRIPS} />
+
+      {favoritePlaceIds.length > 0 && (
+        <div className="mt-3 flex items-center gap-2 rounded-2xl bg-[#E1F9FB] px-4 py-3 text-[12px] font-semibold text-[#0E7490]">
+          <Icon name="favorite" filled className="text-[16px] text-[#E5484D]" />
+          Đang tạo chuyến đi từ {favoritePlaceIds.length} địa điểm yêu thích đã chọn — địa điểm sẽ
+          được thêm sẵn sau khi tạo, điểm đến đã điền sẵn theo tỉnh/thành của các địa điểm đó (vẫn
+          chọn thêm được).
+        </div>
+      )}
 
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         {/* TÊN CHUYẾN ĐI */}

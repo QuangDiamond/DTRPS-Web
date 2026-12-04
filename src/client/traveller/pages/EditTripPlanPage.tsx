@@ -4,7 +4,13 @@ import { Icon } from '@/shared/components';
 import TypePicker from '@/shared/components/TypePicker';
 import { ClientApiError, errorMessage } from '@/client/api/http';
 import { referenceApi } from '@/client/api/referenceApi';
-import { tripFlowApi, type TravelPace, type TravelPlanResponse } from '@/client/api/tripFlowApi';
+import {
+  tripFlowApi,
+  type TravelPace,
+  type TravelPlanResponse,
+  type TripRecommendationOptions,
+  type TripTransport,
+} from '@/client/api/tripFlowApi';
 import type { CategoryGroup, ReferenceItem } from '@/client/api/types';
 import { CLIENT_ROUTES } from '@/client/routePaths';
 import SectionCard from '@/client/traveller/components/SectionCard';
@@ -36,6 +42,10 @@ interface FormState {
   travelPace: TravelPace;
   groupCodes: string[];
   typeCodes: string[];
+  transports: TripTransport[];
+  dining: TripRecommendationOptions['dining'];
+  lodgingCodes: string[];
+  priority: TripRecommendationOptions['priority'];
 }
 
 interface LoadedData {
@@ -47,10 +57,11 @@ interface LoadedData {
 
 function toForm(plan: TravelPlanResponse, groups: CategoryGroup[]): FormState {
   const types = categoryCodesToTypes(groups, plan.categoryCodes ?? []);
+  const options = plan.recommendationOptions;
   return {
     title: plan.title,
     destination: plan.destination,
-    provinceCodes: plan.recommendationOptions?.provinceCodes ?? [],
+    provinceCodes: options?.provinceCodes ?? [],
     startDate: plan.startDate,
     endDate: plan.endDate,
     budget: plan.budget === null || plan.budget === undefined ? '' : String(plan.budget),
@@ -59,6 +70,10 @@ function toForm(plan: TravelPlanResponse, groups: CategoryGroup[]): FormState {
     travelPace: plan.travelPace,
     groupCodes: types.groupCodes,
     typeCodes: types.typeCodes,
+    transports: options?.transports ?? ['car'],
+    dining: options?.dining ?? 'ANY',
+    lodgingCodes: options?.lodgingCodes ?? [],
+    priority: options?.priority ?? 'DEFAULT',
   };
 }
 
@@ -186,6 +201,8 @@ export default function EditTripPlanPage() {
     ? provinces
     : [{ code: '__current__', name: plan.destination }, ...provinces];
 
+  const lodgingTypes = groups.find((group) => group.code === 'lodging')?.subtypes ?? [];
+
   // ---------------------------------------------------------------- lưu
 
   const submit = async () => {
@@ -221,7 +238,16 @@ export default function EditTripPlanPage() {
       const saved = await tripFlowApi.updatePlan(plan.planId, {
         title,
         destination: firstProvince?.name ?? form.destination,
-        recommendationOptions: options ? { ...options, provinceCodes: form.provinceCodes } : undefined,
+        recommendationOptions: options
+          ? {
+              ...options,
+              provinceCodes: form.provinceCodes,
+              transports: form.transports,
+              dining: form.dining,
+              lodgingCodes: form.lodgingCodes,
+              priority: form.priority,
+            }
+          : undefined,
         startDate: form.startDate,
         endDate: form.endDate,
         budget,
@@ -251,15 +277,20 @@ export default function EditTripPlanPage() {
         <div className="mb-3.5 flex items-start gap-2 rounded-2xl bg-[#FFF4E0] px-4 py-3 text-[12px] text-[#8A4B00]">
           <Icon name="info" className="mt-0.5 text-[16px]" />
           <span>
-            Kế hoạch đã có lịch trình nên không đổi được điểm đến, ngày đi và ngày về. Các thông tin
-            khác vẫn sửa được.
+            Kế hoạch đã có lịch trình nên không đổi được tên và điểm đến. Ngày đi/ngày về vẫn sửa
+            được, trừ khi rút ngắn mà cắt mất ngày đã có hoạt động — khi đó cần xóa hoạt động ở
+            những ngày đó trước.
           </span>
         </div>
       )}
 
       <div className="grid gap-3.5 md:grid-cols-2">
         {/* THÔNG TIN CHUNG */}
-        <SectionCard icon="edit" title="Thông tin chung" subtitle="Tên và mô tả kế hoạch">
+        <SectionCard
+          icon="edit"
+          title="Thông tin chung"
+          subtitle={hasItinerary ? 'Tên đã khóa vì kế hoạch có lịch trình' : 'Tên và mô tả kế hoạch'}
+        >
           <label htmlFor="plan-title" className={labelClass}>
             Tên kế hoạch
           </label>
@@ -267,6 +298,7 @@ export default function EditTripPlanPage() {
             id="plan-title"
             value={form.title}
             maxLength={255}
+            disabled={hasItinerary}
             onChange={(event) => update('title', event.target.value)}
             className={inputClass}
           />
@@ -288,7 +320,9 @@ export default function EditTripPlanPage() {
           icon="location_on"
           title="Điểm đến & thời gian"
           subtitle={
-            hasItinerary ? 'Đã khóa vì kế hoạch có lịch trình' : 'Tỉnh/thành, ngày đi và ngày về'
+            hasItinerary
+              ? 'Điểm đến đã khóa — ngày đi/ngày về vẫn sửa được'
+              : 'Tỉnh/thành, ngày đi và ngày về'
           }
         >
           {plan.recommendationOptions ? (
@@ -338,7 +372,6 @@ export default function EditTripPlanPage() {
                 id="plan-start"
                 type="date"
                 value={form.startDate}
-                disabled={hasItinerary}
                 onChange={(event) => update('startDate', event.target.value)}
                 className={inputClass}
               />
@@ -352,7 +385,6 @@ export default function EditTripPlanPage() {
                 type="date"
                 value={form.endDate}
                 min={form.startDate}
-                disabled={hasItinerary}
                 onChange={(event) => update('endDate', event.target.value)}
                 className={inputClass}
               />
@@ -397,6 +429,110 @@ export default function EditTripPlanPage() {
           </div>
         </SectionCard>
 
+        {plan.recommendationOptions && (
+          <>
+            {/* PHƯƠNG TIỆN */}
+            <SectionCard icon="near_me" title="Phương tiện" subtitle="Có thể chọn nhiều phương tiện">
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    ['walk', 'Đi bộ', 'directions_walk'],
+                    ['car', 'Ô tô', 'directions_car'],
+                    ['motorbike', 'Xe máy', 'two_wheeler'],
+                  ] as const
+                ).map(([value, label, icon]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={form.transports.includes(value)}
+                    onClick={() =>
+                      update(
+                        'transports',
+                        form.transports.includes(value)
+                          ? form.transports.filter((item) => item !== value)
+                          : [...form.transports, value],
+                      )
+                    }
+                    className={`flex min-h-12 flex-wrap items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-xs font-bold focus-visible:outline-2 focus-visible:outline-[#0891B2] ${
+                      form.transports.includes(value)
+                        ? 'border-[#0891B2] bg-[#E1F9FB] text-[#0E7490]'
+                        : 'border-[#E3E7F0] bg-[#F8F8FF] text-[#506581] hover:border-[#0891B2]'
+                    }`}
+                  >
+                    <Icon name={icon} className="text-[19px]" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </SectionCard>
+
+            {/* ĂN UỐNG */}
+            <SectionCard icon="restaurant" title="Ăn uống" subtitle="Lựa chọn phong cách ăn uống">
+              <select
+                aria-label="Phong cách ăn uống"
+                value={form.dining}
+                onChange={(event) =>
+                  update('dining', event.target.value as TripRecommendationOptions['dining'])
+                }
+                className={`${inputClass} cursor-pointer`}
+              >
+                <option value="ANY">Mọi phong cách</option>
+                <option value="VEGETARIAN">Ăn chay</option>
+              </select>
+            </SectionCard>
+
+            {/* NGHỈ NGƠI */}
+            <SectionCard
+              icon="place"
+              title="Nghỉ ngơi"
+              subtitle="Chọn loại lưu trú hoặc để trống để xem tất cả"
+            >
+              <div className="flex flex-wrap gap-2">
+                {lodgingTypes.map((item) => (
+                  <label
+                    key={item.code}
+                    className="flex items-center gap-2 rounded-xl border border-[#E3E7F0] px-3 py-2 text-sm"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={form.lodgingCodes.includes(item.code)}
+                      onChange={(event) =>
+                        update(
+                          'lodgingCodes',
+                          event.target.checked
+                            ? [...form.lodgingCodes, item.code]
+                            : form.lodgingCodes.filter((code) => code !== item.code),
+                        )
+                      }
+                    />
+                    {item.name}
+                  </label>
+                ))}
+              </div>
+            </SectionCard>
+
+            {/* ƯU TIÊN GỢI Ý */}
+            <SectionCard
+              icon="tune"
+              title="Ưu tiên gợi ý"
+              subtitle="Chọn tiêu chí dùng để xếp hạng địa điểm"
+            >
+              <select
+                aria-label="Ưu tiên gợi ý"
+                value={form.priority}
+                onChange={(event) =>
+                  update('priority', event.target.value as TripRecommendationOptions['priority'])
+                }
+                className={`${inputClass} cursor-pointer`}
+              >
+                <option value="DEFAULT">Mặc định</option>
+                <option value="PLACE">Ưu tiên độ phù hợp của địa điểm</option>
+                <option value="BUDGET">Ưu tiên chi phí phù hợp ngân sách</option>
+              </select>
+            </SectionCard>
+          </>
+        )}
+
         {/* NHỊP ĐỘ */}
         <SectionCard icon="speed" title="Nhịp độ chuyến đi" subtitle="Tần suất và mật độ hoạt động">
           <div role="radiogroup" aria-label="Nhịp độ chuyến đi" className="grid grid-cols-3 gap-2">
@@ -425,27 +561,29 @@ export default function EditTripPlanPage() {
         </SectionCard>
 
         {/* LOẠI HÌNH DỊCH VỤ */}
-        <SectionCard
-          icon="volunteer_activism"
-          title="Loại hình trải nghiệm"
-          subtitle="Dùng để gợi ý địa điểm cho chuyến đi"
-        >
-          {groups.length === 0 ? (
-            <p className="text-[12px] text-[#72818C]">Hiện chưa có danh mục trải nghiệm.</p>
-          ) : (
-            <TypePicker
-              groups={groups}
-              groupCodes={form.groupCodes}
-              typeCodes={form.typeCodes}
-              onChange={(groupCodes, typeCodes) => {
-                update('groupCodes', groupCodes);
-                update('typeCodes', typeCodes);
-              }}
-              showMain={false}
-              allWhenEmpty
-            />
-          )}
-        </SectionCard>
+        <div className="md:col-span-2">
+          <SectionCard
+            icon="volunteer_activism"
+            title="Loại hình trải nghiệm"
+            subtitle="Dùng để gợi ý địa điểm cho chuyến đi"
+          >
+            {groups.length === 0 ? (
+              <p className="text-[12px] text-[#72818C]">Hiện chưa có danh mục trải nghiệm.</p>
+            ) : (
+              <TypePicker
+                groups={groups}
+                groupCodes={form.groupCodes}
+                typeCodes={form.typeCodes}
+                onChange={(groupCodes, typeCodes) => {
+                  update('groupCodes', groupCodes);
+                  update('typeCodes', typeCodes);
+                }}
+                showMain={false}
+                allWhenEmpty
+              />
+            )}
+          </SectionCard>
+        </div>
       </div>
 
       {/* NÚT LƯU */}

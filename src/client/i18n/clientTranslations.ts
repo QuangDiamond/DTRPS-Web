@@ -1,3 +1,7 @@
+import { translatePlaceNameViToEn } from '@/client/i18n/placeNameEn';
+
+export { translatePlaceNameViToEn };
+
 export type ClientLanguage = 'vi' | 'en';
 
 /**
@@ -569,20 +573,250 @@ const EXACT_VI_TO_EN: Record<string, string> = {
   'Tiếng Việt': 'Tiếng Việt',
   'Đang tải dự báo thời tiết...': 'Loading weather forecast...',
   'Không tải được dự báo thời tiết.': 'Could not load weather forecast.',
+
+  // Lập & sửa kế hoạch nhiều tỉnh, phương tiện, ăn uống, lưu trú, ưu tiên (PlanTripPage / EditTripPlanPage)
+  'Hãy đặt tên cho chuyến đi.': 'Please enter a trip name.',
+  'Hãy chọn điểm đến.': 'Please select a destination.',
+  'Ngày bắt đầu không thể ở trong quá khứ.': 'Start date cannot be in the past.',
+  'Số người phải từ 1 đến 20.': 'Group size must be between 1 and 20.',
+  'Hãy chọn ít nhất một phương tiện.': 'Please select at least one transport mode.',
+  'Ngân sách phải lớn hơn 0 và không vượt quá 1 tỷ đồng.':
+    'Budget must be greater than 0 and not exceed 1 billion VND.',
+  'Không tải được danh mục trải nghiệm.': 'Could not load experience categories.',
+  'Đặt tên chuyến đi': 'Name your trip',
+  'Tên chuyến đi': 'Trip name',
+  'Có thể chọn nhiều tỉnh/thành': 'You can select multiple provinces/cities',
+  'Thêm tỉnh/thành': 'Add province/city',
+  'Không tải được tỉnh/thành': 'Could not load provinces/cities',
+  'Bớt một ngày': 'Remove one day',
+  'Thêm một ngày': 'Add one day',
+  'Tổng số người, tính cả bạn': 'Total people, including you',
+  'Ví dụ: 10000000': 'Example: 10000000',
+  'Phương tiện': 'Transport',
+  'Có thể chọn nhiều phương tiện': 'You can select multiple transport modes',
+  'Ăn uống': 'Dining',
+  'Lựa chọn ăn chay được lấy mặc định từ hồ sơ sở thích':
+    'Vegetarian option is prefilled from your preference profile',
+  'Phong cách ăn uống': 'Dining style',
+  'Lựa chọn phong cách ăn uống': 'Choose your dining style',
+  'Nghỉ ngơi': 'Accommodation',
+  'Chọn loại lưu trú hoặc để trống để xem tất cả': 'Choose lodging type or leave empty to view all',
+  'Ưu tiên gợi ý': 'Suggestion priority',
+  'Chọn tiêu chí dùng để xếp hạng địa điểm': 'Choose criteria for ranking places',
+  'Đang tải dữ liệu hỗ trợ...': 'Loading supporting data...',
+  'Không tải được danh mục hỗ trợ. Vui lòng tải lại trang trước khi tạo kế hoạch.':
+    'Could not load supporting categories. Please reload the page before creating a plan.',
+  'Nhịp độ chuyến đi': 'Trip pace',
+  'Tần suất và mật độ hoạt động': 'Activity frequency and density',
+  'Đang lưu kế hoạch...': 'Saving plan...',
+  'Xem gợi ý chuyến đi': 'View trip suggestions',
+  'Từ 1 đến 20 người.': 'From 1 to 20 people.',
+  'Tổng ngân sách tính cho cả nhóm.': 'Total budget for the entire group.',
+  'Mọi phong cách': 'All styles',
+  'Ưu tiên độ phù hợp của địa điểm': 'Prioritize place match score',
+  'Ưu tiên chi phí phù hợp ngân sách': 'Prioritize budget fit',
+  'Đường dẫn kế hoạch không hợp lệ.': 'Invalid plan URL.',
+  'Hãy nhập tên kế hoạch.': 'Please enter a plan name.',
+  'Tên kế hoạch tối đa 255 ký tự.': 'Plan name can be at most 255 characters.',
+  'Hãy chọn ngày đi và ngày về.': 'Please select start and end dates.',
+  'Ngày về phải bằng hoặc sau ngày đi.': 'End date must be on or after start date.',
+  'Ngân sách phải là số không âm.': 'Budget must be a non-negative number.',
+  'Hãy chọn tối đa 50 loại hình trải nghiệm.': 'Please select at most 50 experience types.',
+  'Thông tin chung': 'General info',
+  'Tên đã khóa vì kế hoạch có lịch trình': 'Name is locked because the plan has an itinerary',
+  'Tên và mô tả kế hoạch': 'Plan name and description',
+  'Điểm đến & thời gian': 'Destination & dates',
+  'Điểm đến đã khóa — ngày đi/ngày về vẫn sửa được':
+    'Destination is locked — start/end dates can still be edited',
+  'Tỉnh/thành, ngày đi và ngày về': 'Provinces/cities, start and end dates',
+  'Số người & ngân sách': 'Group size & budget',
+  'Ngân sách cho cả nhóm': 'Budget for the whole group',
+  'Để trống nếu chưa có': 'Leave blank if undecided',
+  'Dùng để gợi ý địa điểm cho chuyến đi': 'Used to suggest places for the trip',
+  'Đang lưu...': 'Saving...',
+  'Đang tải kế hoạch...': 'Loading plan...',
+  'Chỉ sửa được kế hoạch ở trạng thái Bản nháp hoặc Đã lên kế hoạch.':
+    'Only plans in Draft or Planned status can be edited.',
+  'Về danh sách chuyến đi': 'Back to trips',
+  'Kế hoạch đã có lịch trình nên không đổi được tên và điểm đến. Ngày đi/ngày về vẫn sửa được, trừ khi rút ngắn mà cắt mất ngày đã có hoạt động — khi đó cần xóa hoạt động ở những ngày đó trước.':
+    'This plan already has an itinerary, so name and destination cannot be changed. Dates can still be edited unless shortening removes days with activities — remove those activities first.',
+  'Tên kế hoạch': 'Plan name',
+  'Mô tả': 'Description',
+  'Tỉnh/thành trong chuyến đi': 'Provinces/cities in trip',
+  'Ngày về': 'End date',
+  'Hiện chưa có danh mục trải nghiệm.': 'No experience categories available yet.',
+
+  // Trang Yêu thích (FavoritesPage)
+  'Bỏ chọn địa điểm': 'Deselect place',
+  'Chọn địa điểm để thêm vào chuyến đi': 'Select places to add to a trip',
+  'Không tìm thấy địa điểm phù hợp': 'No matching places found',
+  'Thử chọn danh mục khác.': 'Try choosing another category.',
+  'Bấm vào biểu tượng trái tim ở màn Khám phá để lưu địa điểm.':
+    'Tap the heart icon on Explore to save places.',
+  'Bấm vào ô tròn trên mỗi địa điểm để chọn, rồi thêm vào chuyến đi hoặc tạo chuyến đi mới từ đây.':
+    'Select places using the circle on each card, then add them to an existing trip or create a new one.',
+  'Chọn chuyến đi để thêm địa điểm': 'Choose a trip to add places',
+  Xoá: 'Remove',
+  'Thêm vào chuyến đi có sẵn': 'Add to existing trip',
+  'Thêm vào chuyến đi nào?': 'Which trip would you like to add to?',
+  'Bạn chưa có chuyến đi nào còn sửa được (Bản nháp/Đã lên kế hoạch).':
+    'You have no editable trips (Draft/Planned) yet.',
+
+  // Địa điểm đã chọn & Tổng quan lịch trình & Bản đồ ngày (SelectedPlacesPage / ItineraryOverviewPage / DailyItineraryMap)
+  'Ô tô / Xe máy': 'Car / Motorbike',
+  'Chưa có giá tham khảo': 'No reference price yet',
+  'Thiếu mã kế hoạch hợp lệ. Hãy tạo kế hoạch trước.':
+    'Missing valid plan ID. Please create a plan first.',
+  'Vui lòng chọn ít nhất một địa điểm để tạo lịch trình.':
+    'Please select at least one place to generate an itinerary.',
+  'Lịch trình được tự động sắp xếp từ các địa điểm Traveller đã chọn.':
+    'Itinerary automatically arranged from your selected places.',
+  'Kế hoạch của tôi': 'My plan',
+  'Chưa cập nhật địa chỉ': 'Address not updated',
+  'Đang tối ưu lịch trình...': 'Optimizing itinerary...',
+  'Tự động tạo lịch trình': 'Auto-generate itinerary',
+  'Bỏ địa điểm đã chọn': 'Remove selected place',
+  'Bỏ địa điểm': 'Remove place',
+  'Đang tải các địa điểm đã chọn ...': 'Loading selected places...',
+  'Tạo kế hoạch mới': 'Create new plan',
+  'Chưa có địa điểm nào': 'No places selected yet',
+  'Hãy chọn ít nhất một địa điểm trước khi tạo lịch trình.':
+    'Please select at least one place before generating an itinerary.',
+  'Chọn địa điểm': 'Select places',
+  'Cộng các giá tham khảo đã có': 'Sum of available reference prices',
+  'Chỉ những địa điểm đã chọn mới được đưa vào lịch trình. Hệ thống sẽ xếp theo ngày, giờ mở cửa, khoảng cách ước lượng và nhịp độ.':
+    'Only selected places are included. The system schedules by day, opening hours, estimated distance, and pace.',
+  'Hệ thống đang tính toán thời gian di chuyển, phân bổ địa điểm theo khu vực và kiểm tra các khung giờ phù hợp.':
+    'Calculating travel times, clustering places by area, and checking suitable time slots.',
+  'Đã hủy': 'Cancelled',
+  'Tỷ lệ ngân sách dự kiến': 'Estimated budget ratio',
+  'Vượt ngân sách dự kiến': 'Over estimated budget',
+  'Còn lại so với ngân sách': 'Remaining budget',
+  'Chưa có khung giờ phù hợp': 'No suitable time slot yet',
+  '[Cảnh báo lịch trình]': '[Schedule warning]',
+  'Đổi giờ': 'Change time',
+  'Thay địa điểm': 'Replace place',
+  'Hoán đổi': 'Swap',
+  'Không xác định được tỉnh/thành của chuyến đi.': 'Could not determine trip province/city.',
+  'Không xác định được mã tỉnh/thành của chuyến đi.': 'Could not determine trip province code.',
+  'Vui lòng chọn một địa điểm để thêm vào ngày.': 'Please select a place to add to the day.',
+  'Vui lòng chọn giờ bắt đầu và giờ kết thúc.': 'Please select start and end times.',
+  'Giờ kết thúc phải sau giờ bắt đầu.': 'End time must be after start time.',
+  'Tỉnh/thành thêm địa điểm': 'Province/city to add place',
+  'Hãy chọn hoạt động cần hoán đổi.': 'Please choose an activity to swap.',
+  'Hãy chọn địa điểm thay thế.': 'Please choose a replacement place.',
+  'Cách chỉnh sửa': 'Edit mode',
+  'Tỉnh/thành thay địa điểm': 'Province/city to replace place',
+  'Thiếu mã kế hoạch hợp lệ. Hãy mở lịch trình từ chuyến đi của bạn.':
+    'Missing valid plan ID. Please open the itinerary from your trips.',
+  'Lịch trình của bạn': 'Your itinerary',
+  'Chưa tìm thấy lịch trình đã tạo': 'No generated itinerary found',
+  'Không thể tải lịch trình': 'Could not load itinerary',
+  'Kế hoạch này chưa có lịch trình ACTIVE, hoặc lịch trình không thể truy cập. Hãy kiểm tra địa điểm đã chọn và tạo lịch trình.':
+    'This plan has no ACTIVE itinerary or it is inaccessible. Check selected places and generate an itinerary.',
+  'Tạo kế hoạch': 'Create plan',
+  'Thời lượng': 'Duration',
+  'Hoạt động': 'Activities',
+  'Ngân sách': 'Budget',
+  'Tùy chỉnh từng điểm dừng theo cách của bạn.': 'Customize each stop your way.',
+  'Theo dõi các điểm dừng trong hành trình.': 'Track the stops along your journey.',
+  'Đi nhanh tới ngày': 'Jump to day',
+  'Danh sách ngày': 'Days list',
+  'Bạn có thể đổi giờ, thay địa điểm hoặc hoán đổi các hoạt động trước khi khởi hành.':
+    'You can change times, replace places, or swap activities before departure.',
+  'Chỉnh sửa chỉ khả dụng trước khi chuyến đi bắt đầu.':
+    'Editing is only available before the trip starts.',
+  'Chi phí chỉ là ước tính; có thể chưa bao gồm lưu trú, ăn uống, đi lại và các dịch vụ chưa có giá.':
+    'Costs are estimates only; lodging, dining, transport, and unpriced services may not be included.',
+  '. Bạn nên cân nhắc chuyển các địa điểm xa sang ngày khác.':
+    '. Consider moving distant places to another day.',
+  'Bạn vẫn có thể sử dụng hoặc chỉnh sửa lịch trình này.':
+    'You can still use or edit this itinerary.',
+  'Chặng di chuyển dài': 'Long travel leg',
+  'Tìm địa điểm trong chuyến đi': 'Search places in trip',
+  'Đang tìm địa điểm...': 'Searching places...',
+  'Không tìm thấy địa điểm khác. Thử nhập tên cụ thể.':
+    'No other places found. Try entering a specific name.',
+  'Các địa điểm đã có trong lịch trình được ẩn khỏi kết quả thay thế.':
+    'Places already in the itinerary are hidden from replacement results.',
+  'Chọn địa điểm muốn đổi vị trí': 'Choose place to swap with',
+  'Chọn ngày và địa điểm...': 'Choose day and place...',
+  'Không có hoạt động khác để hoán đổi.': 'No other activities to swap.',
+  'VỊ TRÍ SAU KHI HOÁN ĐỔI': 'POSITIONS AFTER SWAP',
+  'Hai địa điểm đổi vị trí nhưng giữ nguyên khung giờ. Hệ thống kiểm tra giờ mở cửa và thời gian di chuyển trước khi lưu.':
+    'The two places swap positions while keeping time slots. Opening hours and travel time are checked before saving.',
+  'Thay đổi được kiểm tra trước khi lưu. Chi phí và thời gian di chuyển sẽ được cập nhật theo dữ liệu hiện có.':
+    'Changes are validated before saving. Costs and travel times will update with available data.',
+  'Lịch trình có một số điểm cần lưu ý': 'This itinerary has a few notes',
+  'Hệ thống vẫn giữ toàn bộ địa điểm đã chọn. Bạn có thể điều chỉnh lịch trình để chuyến đi thuận tiện hơn.':
+    'All selected places were kept. You can adjust the itinerary for a smoother trip.',
+  'Đang tải lịch trình ...': 'Loading itinerary...',
+  'Đã lưu thay đổi lịch trình.': 'Itinerary changes saved.',
+  'Lịch trình chưa có ngày hoặc hoạt động nào.': 'This itinerary has no days or activities yet.',
+  '· Xe máy': '· Motorbike',
+  '· Ô tô': '· Car',
+  'Vị trí của tôi': 'My location',
+  'Chưa có tọa độ để hiển thị bản đồ.': 'No coordinates available to display the map.',
+  'Vị trí hiện tại của bạn': 'Your current location',
+  'Đang tải tuyến đường...': 'Loading route...',
+  'Chưa tải được tuyến đường thực tế. Đường nét đứt chỉ mang tính minh họa.':
+    'Could not load actual road route. Dashed line is illustrative only.',
+  'Chưa có tuyến chỉ đường cho phương tiện đã chọn. Đường nét đứt chỉ mang tính minh họa.':
+    'No route available for the selected transport mode. Dashed line is illustrative only.',
+  'Bấm vào ghim trên bản đồ để xem hoạt động tương ứng trong lịch trình.':
+    'Click a pin on the map to view the corresponding itinerary activity.',
+
+  // Live Map sidebar & Auto GPS retry (TripLiveMapPage / useGpsTracker)
+  'Thiếu mã kế hoạch hoặc số ngày hợp lệ.': 'Missing valid plan ID or day number.',
+  'Bạn đã chệch tuyến, đang tính lại đường': 'Off route, recalculating...',
+  'Đi thẳng': 'Go straight',
+  'Không tìm thấy ngày trong lịch trình.': 'Day not found in itinerary.',
+  'Đã dùng vị trí bạn chọn trên bản đồ để chỉ đường.':
+    'Using your selected map location for directions.',
+  'Thu gọn bảng thông tin': 'Collapse info panel',
+  'Mở rộng bảng thông tin': 'Expand info panel',
+  'Về chi tiết ngày': 'Back to day details',
+  'ĐANG DI CHUYỂN': 'ON THE WAY',
+  'Đóng bản đồ': 'Close map',
+  'Tắt giọng đọc': 'Mute voice guidance',
+  'Bật giọng đọc': 'Enable voice guidance',
+  'Ẩn thanh thông tin': 'Hide info bar',
+  'Hiện thanh thông tin': 'Show info bar',
+  'Xem tuyến Goong': 'View Goong route',
+  'Chưa có địa chỉ': 'No address yet',
+  'Ngày này không có địa điểm tham quan.': 'No stops scheduled for this day.',
+  'Đã xử lý tất cả địa điểm của ngày.': 'All stops for today have been handled.',
+  'Phương tiện chỉ đường': 'Navigation vehicle',
+  'Đóng bản đồ?': 'Close map?',
+  'Tiến độ đã được lưu trên Backend. Bạn có thể trở lại và tiếp tục hành trình sau.':
+    'Progress has been saved. You can come back and continue your trip later.',
+  'Ở lại': 'Stay',
+  'Về lịch trình': 'Back to itinerary',
+  'Bỏ qua địa điểm này?': 'Skip this stop?',
+  'Giữ địa điểm': 'Keep stop',
+  'Các địa điểm của ngày đã được hoàn thành hoặc bỏ qua. Tiến độ sẽ được lưu vĩnh viễn.':
+    'All stops for today are completed or skipped. Progress will be saved permanently.',
+  'Để sau': 'Later',
+  'Xem bản đồ': 'View map',
+  'Đang tải hành trình và tiến độ thực tế...': 'Loading route and live progress...',
+  'Bấm lên bản đồ để chọn vị trí của bạn': 'Click on the map to pick your location',
+  'Đã đến — xem lại trước khi tiếp tục': 'Arrived — review before continuing',
+  'Đang lấy vị trí chính xác để chỉ đường...': 'Getting accurate location for directions...',
+  'Đã đến': 'Arrived',
+  'Tiếp tục': 'Continue',
+  'Về chi tiết lịch trình': 'Back to itinerary details',
+  'Bạn chưa cấp quyền vị trí. Hãy bật định vị cho trang Web trong trình duyệt.':
+    'Location permission denied. Please enable location access for this site in your browser.',
+  'Thiết bị chưa xác định được vị trí GPS.': 'Device could not determine GPS location.',
+  'Lấy GPS quá thời gian chờ.': 'GPS request timed out.',
+  'Trình duyệt không hỗ trợ định vị GPS.': 'Browser does not support GPS.',
+  'GPS yêu cầu HTTPS hoặc localhost.': 'GPS requires HTTPS or localhost.',
+  'Đang lấy vị trí chính xác...': 'Getting accurate location...',
+  'GPS báo vị trí ngoài Việt Nam nên có vẻ không đúng (VPN hoặc giả lập vị trí?).':
+    'GPS reported a location outside Vietnam (VPN or mock location?).',
+  'Bỏ qua vị trí GPS nhảy bất thường, đang chờ xác nhận...':
+    'Ignored abnormal GPS jump, waiting for confirmation...',
 };
-
-const VIETNAMESE_CHAR_RE =
-  /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ]/;
-
-/** Chuyển tên địa điểm / địa chỉ tiếng Việt sang dạng Latinh không dấu khi xem tiếng Anh (VD: Hà Nội → Ha Noi) */
-function stripVietnameseDiacritics(text: string): string {
-  if (!VIETNAMESE_CHAR_RE.test(text)) return text;
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D');
-}
 
 function translateDurationViToEn(text: string): string {
   return text
@@ -615,7 +849,7 @@ export function translateClientViToEn(input: string): string {
     return `(${m[1]} reviews)`;
   }
   if ((m = normalized.match(/^đến\s+(.+)$/))) {
-    return `to ${m[1]}`;
+    return `to ${translatePlaceNameViToEn(m[1])}`;
   }
   if ((m = normalized.match(/^(\d+)\s+sở thích$/))) {
     return `${m[1]} preferences`;
@@ -713,13 +947,13 @@ export function translateClientViToEn(input: string): string {
     return `Day ${m[1]} is currently in progress. Please complete it first.`;
   }
   if ((m = normalized.match(/^Đang xem vị trí:\s*(.+?)\s*\(đi sau chặng hiện tại\)$/))) {
-    return `Previewing location: ${m[1]} (after current stop)`;
+    return `Previewing location: ${translatePlaceNameViToEn(m[1])} (after current stop)`;
   }
   if ((m = normalized.match(/^Đang xem vị trí:\s*(.+)$/))) {
-    return `Previewing location: ${m[1]}`;
+    return `Previewing location: ${translatePlaceNameViToEn(m[1])}`;
   }
   if ((m = normalized.match(/^Đang xem chặng hiện tại:\s*(.+)$/))) {
-    return `Viewing current stop: ${m[1]}`;
+    return `Viewing current stop: ${translatePlaceNameViToEn(m[1])}`;
   }
   // Bản đồ Live & bản đồ ngoài Khám phá (các chuỗi động có số/tên địa điểm)
   if ((m = normalized.match(/^ĐANG DI CHUYỂN\s*·\s*NGÀY\s+(\d+)$/i))) {
@@ -755,20 +989,87 @@ export function translateClientViToEn(input: string): string {
   if ((m = normalized.match(/^GPS chưa chính xác\s*·\s*sai số khoảng\s+(\d+)\s*m$/))) {
     return `Low GPS accuracy · ~${m[1]} m`;
   }
+  if (
+    (m = normalized.match(/^Đang tìm vị trí chính xác\s*\(hiện sai số khoảng\s+(\d+)\s*m\)\.{3}$/))
+  ) {
+    return `Acquiring accurate location (currently ~${m[1]} m)...`;
+  }
+  if ((m = normalized.match(/^(.+?)\s+Đang thử lại\.{3}$/))) {
+    const prefix = EXACT_VI_TO_EN[m[1].trim()] ?? m[1].trim();
+    return `${prefix} Retrying...`;
+  }
+  if ((m = normalized.match(/^Đã hoàn thành:\s*(.+)$/))) {
+    return `Completed: ${translatePlaceNameViToEn(m[1])}`;
+  }
+  if ((m = normalized.match(/^Đã bỏ qua:\s*(.+)$/))) {
+    return `Skipped: ${translatePlaceNameViToEn(m[1])}`;
+  }
+  if ((m = normalized.match(/^Đã tới\s+(.+?)\s*·\s*Tiếp tục đi$/))) {
+    return `Arrived at ${translatePlaceNameViToEn(m[1])} · Continue`;
+  }
+  if ((m = normalized.match(/^Hoàn thành Ngày\s+(\d+)\?$/))) {
+    return `Complete Day ${m[1]}?`;
+  }
+  if ((m = normalized.match(/^Đã hoàn thành Ngày\s+(\d+)$/))) {
+    return `Completed Day ${m[1]}`;
+  }
+  if ((m = normalized.match(/^Đã bắt đầu Ngày\s+(\d+)\.\s*Đang lấy vị trí GPS\.{3}$/))) {
+    return `Started Day ${m[1]}. Getting GPS location...`;
+  }
+  if ((m = normalized.match(/^Bỏ qua\s*[“"](.+?)[”"]\s*và chuyển tới địa điểm tiếp theo\?$/))) {
+    return `Skip "${translatePlaceNameViToEn(m[1])}" and move to the next stop?`;
+  }
+  if ((m = normalized.match(/^(\d+)%\s+ngân sách$/))) {
+    return `${m[1]}% of budget`;
+  }
+  if ((m = normalized.match(/^Có\s+(\d+)\s+địa điểm chưa có giá\.$/))) {
+    return `${m[1]} ${Number(m[1]) === 1 ? 'place has' : 'places have'} no reference price.`;
+  }
+  if (
+    (m = normalized.match(
+      /^Đã chọn\s+(\d+)\s+địa điểm\s*[—–-]\s*thêm vào chuyến đi có sẵn hoặc tạo chuyến đi mới\.$/,
+    ))
+  ) {
+    return `Selected ${m[1]} ${Number(m[1]) === 1 ? 'place' : 'places'} — add to an existing trip or create a new one.`;
+  }
+  if ((m = normalized.match(/^Xoá\s*[“"](.+?)[”"]\s*khỏi danh sách yêu thích\?$/))) {
+    return `Remove "${translatePlaceNameViToEn(m[1])}" from favorites?`;
+  }
+  if ((m = normalized.match(/^Bạn có chắc muốn bỏ\s*[“"](.+?)[”"]\s*khỏi kế hoạch\?$/))) {
+    return `Are you sure you want to remove "${translatePlaceNameViToEn(m[1])}" from the plan?`;
+  }
+  if ((m = normalized.match(/^Đã thêm\s+(\d+)\s+địa điểm vào chuyến đi\.$/))) {
+    return `Added ${m[1]} ${Number(m[1]) === 1 ? 'place' : 'places'} to the trip.`;
+  }
+  if ((m = normalized.match(/^Đã thêm\s+(\d+)\/(\d+)\s+địa điểm phù hợp\.$/))) {
+    return `Added ${m[1]}/${m[2]} matching places.`;
+  }
+  if ((m = normalized.match(/^Đã lưu kế hoạch\s*[“"](.+?)[”"]\.$/))) {
+    return `Saved plan "${translatePlaceNameViToEn(m[1])}".`;
+  }
+  if ((m = normalized.match(/^Đã tạo chuyến đi và thêm\s+(\d+)\s+địa điểm yêu thích\.$/))) {
+    return `Created trip and added ${m[1]} favorite ${Number(m[1]) === 1 ? 'place' : 'places'}.`;
+  }
+  if ((m = normalized.match(/^Xem chi tiết\s+(.+)$/))) {
+    return `View details for ${translatePlaceNameViToEn(m[1])}`;
+  }
+  if ((m = normalized.match(/^Bỏ\s+(.+?)\s+khỏi kế hoạch$/))) {
+    return `Remove ${translatePlaceNameViToEn(m[1])} from plan`;
+  }
   if ((m = normalized.match(/^Đang dẫn đường tới cây xăng\s+(.+)$/))) {
-    return `Navigating to gas station ${m[1]}`;
+    return `Navigating to gas station ${translatePlaceNameViToEn(m[1])}`;
   }
   if ((m = normalized.match(/^Quay lại tuyến đi\s+(.+)$/))) {
-    return `Back to route to ${m[1]}`;
+    return `Back to route to ${translatePlaceNameViToEn(m[1])}`;
   }
   if ((m = normalized.match(/^Về tuyến đi\s+(.+)$/))) {
-    return `Back to route to ${m[1]}`;
+    return `Back to route to ${translatePlaceNameViToEn(m[1])}`;
   }
   if ((m = normalized.match(/^Tuyến tới\s+(.+)$/))) {
-    return `Route to ${m[1]}`;
+    return `Route to ${translatePlaceNameViToEn(m[1])}`;
   }
   if ((m = normalized.match(/^Đi tới\s+(.+)$/))) {
-    return `Head to ${m[1]}`;
+    return `Head to ${translatePlaceNameViToEn(m[1])}`;
   }
   if ((m = normalized.match(/^Cách\s+(.+)$/))) {
     return `${m[1]} away`;
@@ -786,17 +1087,17 @@ export function translateClientViToEn(input: string): string {
     return `Route ${m[1]}`;
   }
   if ((m = normalized.match(/^Du lịch\s+(.+?)\s+(\d+)\s+ngày$/i))) {
-    return `${stripVietnameseDiacritics(m[1])} ${m[2]}-day trip`;
+    return `${translatePlaceNameViToEn(m[1])} ${m[2]}-day trip`;
   }
   if ((m = normalized.match(/^Ngày\s+(\d+)\s*·\s*(.+)$/))) {
-    const right = EXACT_VI_TO_EN[m[2].trim()] ?? stripVietnameseDiacritics(m[2].trim());
+    const right = EXACT_VI_TO_EN[m[2].trim()] ?? translatePlaceNameViToEn(m[2].trim());
     return `Day ${m[1]} · ${right}`;
   }
   if ((m = normalized.match(/^Ngày\s+(\d+)$/))) {
     return `Day ${m[1]}`;
   }
   if ((m = normalized.match(/^(.+?)\s*·\s*(\d+)\s+ngày$/))) {
-    return `${stripVietnameseDiacritics(m[1])} · ${m[2]} ${Number(m[2]) === 1 ? 'day' : 'days'}`;
+    return `${translatePlaceNameViToEn(m[1])} · ${m[2]} ${Number(m[2]) === 1 ? 'day' : 'days'}`;
   }
   if ((m = normalized.match(/^\+\s*(.+)$/))) {
     const inner = EXACT_VI_TO_EN[m[1].trim()];
@@ -806,8 +1107,8 @@ export function translateClientViToEn(input: string): string {
   if ((m = normalized.match(/^([^·]+?)\s*·\s*(.+)$/))) {
     const rawLeft = m[1].trim();
     const rawRight = m[2].trim();
-    const left = EXACT_VI_TO_EN[rawLeft] ?? stripVietnameseDiacritics(rawLeft);
-    const right = EXACT_VI_TO_EN[rawRight] ?? stripVietnameseDiacritics(rawRight);
+    const left = EXACT_VI_TO_EN[rawLeft] ?? translatePlaceNameViToEn(rawLeft);
+    const right = EXACT_VI_TO_EN[rawRight] ?? translatePlaceNameViToEn(rawRight);
     if (left !== rawLeft || right !== rawRight) return `${left} · ${right}`;
   }
   if ((m = normalized.match(/^(\d+)\s+phút trước$/))) {
@@ -822,6 +1123,6 @@ export function translateClientViToEn(input: string): string {
   if (normalized === 'Vừa xong') {
     return 'Just now';
   }
-  // Bỏ dấu tên địa điểm, địa chỉ, tên tỉnh thành tiếng Việt khi đang ở chế độ tiếng Anh
-  return stripVietnameseDiacritics(input);
+  // Chuẩn hóa tên địa điểm tiếng Việt sang tiếng Anh (3 lớp: ngoại lệ → đảo tiền tố → bỏ dấu)
+  return translatePlaceNameViToEn(input);
 }

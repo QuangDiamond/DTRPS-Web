@@ -238,6 +238,71 @@
   }
 }
 
+@keyframes backdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Thẻ thống kê Admin hiện mượt lên nhẹ */
+@keyframes cardRise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.admin-card-enter {
+  animation: cardRise 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.admin-card-enter:nth-child(2) {
+  animation-delay: 45ms;
+}
+.admin-card-enter:nth-child(3) {
+  animation-delay: 90ms;
+}
+.admin-card-enter:nth-child(4) {
+  animation-delay: 135ms;
+}
+
+/* Thanh biểu đồ & tiến độ chạy dài mượt từ trái sang phải */
+@keyframes barGrow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.bar-grow {
+  transform-origin: left center;
+  animation: barGrow 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Nút Làm mới xoay 1 vòng mượt khi bấm */
+@keyframes spinOnce {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spin-once {
+  animation: spinOnce 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Hover dòng bảng trong khu Admin sáng mượt */
+.admin-shell tbody tr {
+  transition: background-color 150ms ease;
+}
+
 /* Toast thông báo realtime trượt vào từ bên phải */
 @keyframes liveToastIn {
   from {
@@ -329,6 +394,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .page-enter,
+  .admin-card-enter,
+  .bar-grow,
+  .spin-once,
   .shimmer {
     animation: none;
   }

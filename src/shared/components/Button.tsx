@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react';
+import { type ButtonHTMLAttributes, type MouseEvent, useState } from 'react';
 import Icon from './Icon';
 
 export type ButtonVariant = 'primary' | 'neutral' | 'secondary' | 'danger' | 'ghost';
@@ -16,10 +16,11 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: 'bg-primary text-on-primary shadow-sm hover:bg-primary-container',
+  primary:
+    'btn-shine bg-primary text-on-primary shadow-sm hover:-translate-y-[1px] hover:bg-primary-container hover:shadow-md',
   neutral: 'bg-surface-container-low text-on-surface hover:bg-surface-container-high',
   secondary: 'bg-surface-container-high text-primary hover:bg-surface-container-highest',
-  danger: 'bg-error text-on-error shadow-sm hover:opacity-90',
+  danger: 'bg-error text-on-error shadow-sm hover:-translate-y-[1px] hover:opacity-95 hover:shadow-md',
   ghost: 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface',
 };
 
@@ -38,23 +39,37 @@ export default function Button({
   type = 'button',
   disabled,
   className = '',
+  onClick,
   children,
   ...rest
 }: ButtonProps) {
   const sizeClasses = SIZE_CLASSES[size];
+  const [spinKey, setSpinKey] = useState(0);
+
+  const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
+    if (icon === 'refresh') setSpinKey((n) => n + 1);
+    onClick?.(event);
+  };
 
   return (
     <button
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`inline-flex items-center justify-center rounded-full font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${sizeClasses.button} ${VARIANT_CLASSES[variant]} ${className}`}
+      onClick={handleClick}
+      className={`inline-flex items-center justify-center rounded-full font-semibold transition-all duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 ${sizeClasses.button} ${VARIANT_CLASSES[variant]} ${className}`}
       {...rest}
     >
       {loading ? (
         <Icon name="progress_activity" className={`animate-spin ${sizeClasses.icon}`} />
       ) : (
-        icon && <Icon name={icon} className={sizeClasses.icon} />
+        icon && (
+          <Icon
+            key={spinKey}
+            name={icon}
+            className={`${sizeClasses.icon} ${icon === 'refresh' && spinKey > 0 ? 'spin-once' : ''}`}
+          />
+        )
       )}
       {children}
       {trailingIcon && !loading && <Icon name={trailingIcon} className={sizeClasses.icon} />}

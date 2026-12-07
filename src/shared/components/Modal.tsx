@@ -31,12 +31,15 @@ export default function Modal({
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-inverse-surface/40 backdrop-blur-sm" onClick={onClose} />
+      <div
+        className="absolute inset-0 animate-[backdropIn_180ms_ease-out] bg-inverse-surface/40 backdrop-blur-sm"
+        onClick={onClose}
+      />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative flex max-h-[90vh] w-full flex-col overflow-hidden rounded-2xl bg-surface-container-lowest shadow-xl ${
+        className={`relative flex max-h-[90vh] w-full animate-[fadeIn_220ms_cubic-bezier(0.2,0.8,0.2,1)] flex-col overflow-hidden rounded-2xl bg-surface-container-lowest shadow-xl ${
           size === 'lg' ? 'max-w-2xl' : 'max-w-lg'
         }`}
       >

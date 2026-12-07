@@ -4,7 +4,14 @@ import { Icon } from '@/shared/components';
 import BrandMark from '@/shared/components/BrandMark';
 import { ADMIN_NAV_ITEMS } from '@/admin/constants/navigation';
 import { ROUTES } from '@/admin/constants/routes';
-import { useAuth, useListingReview, usePendingPaymentIssues, usePendingReviewReports, useToast } from '@/admin/hooks';
+import {
+  useAuth,
+  useListingReview,
+  useLive,
+  usePendingPaymentIssues,
+  usePendingReviewReports,
+  useToast,
+} from '@/admin/hooks';
 import type { BadgeTone, NavBadgeSource } from '@/admin/types';
 
 const BADGE_TONE_CLASSES: Record<BadgeTone, string> = {
@@ -15,12 +22,12 @@ const BADGE_TONE_CLASSES: Record<BadgeTone, string> = {
 export default function Sidebar() {
   // Địa điểm mới + bản sửa đang chờ duyệt (dữ liệu thật)
   const { stats: reviewStats } = useListingReview();
+  const live = useLive();
   const reportedReviews = usePendingReviewReports();
   const paymentIssues = usePendingPaymentIssues();
   const badgeCounts: Record<NavBadgeSource, number> = {
     pendingListings: reviewStats.pending + reviewStats.pendingRevisions,
-    // Chưa có API thông báo
-    unreadNotifications: 0,
+    unreadNotifications: live?.unread ?? 0,
     reportedReviews,
     paymentIssues,
   };
@@ -59,7 +66,7 @@ export default function Sidebar() {
                 key={item.path}
                 to={item.path}
                 className={({ isActive }) =>
-                  `relative flex items-center justify-between rounded-xl px-space-md py-2.5 transition-all ${
+                  `group relative flex items-center justify-between rounded-xl px-space-md py-2.5 transition-all duration-150 ${
                     isActive
                       ? 'bg-white/12 font-semibold text-white shadow-sm before:absolute before:top-2 before:bottom-2 before:left-0 before:w-1 before:rounded-full before:bg-[#5EEAD4]'
                       : 'text-white/70 hover:bg-white/8 hover:text-white'
@@ -67,12 +74,15 @@ export default function Sidebar() {
                 }
               >
                 <div className="flex items-center gap-3">
-                  <Icon name={item.icon} className="text-[20px]" />
+                  <Icon
+                    name={item.icon}
+                    className="text-[20px] transition-transform duration-150 group-hover:translate-x-0.5"
+                  />
                   <span className="font-label-md text-label-md">{item.label}</span>
                 </div>
                 {item.badge && badgeCount ? (
                   <span
-                    className={`rounded-full px-2 py-0.5 font-label-sm text-label-sm font-semibold ${BADGE_TONE_CLASSES[item.badge.tone]}`}
+                    className={`animate-pulse rounded-full px-2 py-0.5 font-label-sm text-label-sm font-semibold ${BADGE_TONE_CLASSES[item.badge.tone]}`}
                   >
                     {badgeCount}
                   </span>

@@ -19,7 +19,7 @@ function BreakdownCard({ title, icon, bars }: { title: string; icon: string; bar
   const total = bars.reduce((sum, bar) => sum + bar.value, 0);
   const max = Math.max(1, ...bars.map((bar) => bar.value));
   return (
-    <section className="flex flex-col gap-4 rounded-2xl bg-surface-container-lowest p-5 shadow-sm">
+    <section className="admin-card-enter flex flex-col gap-4 rounded-2xl bg-surface-container-lowest p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
       <div className="flex items-center justify-between">
         <h2 className="flex items-center gap-2 font-headline-sm text-headline-sm text-on-surface">
           <Icon name={icon} className="text-[22px] text-primary" />
@@ -37,11 +37,11 @@ function BreakdownCard({ title, icon, bars }: { title: string; icon: string; bar
             </span>
             <span className="h-3 flex-1 overflow-hidden rounded-full bg-surface-container">
               <span
-                className={`block h-full rounded-full ${bar.className ?? 'bg-primary'}`}
+                className={`bar-grow block h-full rounded-full transition-[width] duration-500 ease-out ${bar.className ?? 'bg-primary'}`}
                 style={{ width: `${(bar.value / max) * 100}%` }}
               />
             </span>
-            <span className="w-12 text-right font-title-md text-title-md text-on-surface">
+            <span className="w-12 text-right font-title-md text-title-md tabular-nums text-on-surface">
               {formatNumber(bar.value)}
             </span>
           </div>

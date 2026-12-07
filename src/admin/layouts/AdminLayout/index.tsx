@@ -24,7 +24,8 @@ function getPageTitle(pathname: string, profileTitle: string): string | undefine
 export default function AdminLayout() {
   // Đăng ký theo dõi ngôn ngữ để Sidebar, Header và tiêu đề tab đổi ngay khi chuyển VI / EN
   const { t } = useTranslation();
-  useDocumentTitle(getPageTitle(useLocation().pathname, t('nav.profile')));
+  const { pathname } = useLocation();
+  useDocumentTitle(getPageTitle(pathname, t('nav.profile')));
 
   return (
     <LiveProvider>
@@ -33,11 +34,13 @@ export default function AdminLayout() {
       <Sidebar />
       <div className="flex min-h-screen flex-col bg-[#F3F5F9] pl-72 print:pl-0">
         <Header />
-        <main className="w-full flex-1 bg-[#F3F5F9] px-space-xl pt-[calc(68px+var(--spacing-space-xl))] pb-space-xl print:pt-0">
+        <main className="admin-shell w-full flex-1 bg-[#F3F5F9] px-space-xl pt-[calc(68px+var(--spacing-space-xl))] pb-space-xl print:pt-0">
           <div className="flex w-full flex-col">
             <DataStatusGate>
               <Suspense fallback={<PageLoader />}>
-                <Outlet />
+                <div key={pathname} className="page-enter">
+                  <Outlet />
+                </div>
               </Suspense>
             </DataStatusGate>
           </div>

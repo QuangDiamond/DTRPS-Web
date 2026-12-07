@@ -2995,7 +2995,7 @@
       "travellers": "Du khách",
       "travellersHint": "Tài khoản có vai trò du khách",
       "owners": "Đối tác",
-      "ownersHint": "Chủ doanh nghiệp đã được duyệt",
+      "ownersHint": "Tài khoản có vai trò đối tác",
       "suspended": "Đang bị khóa",
       "suspendedHint": "Không đăng nhập được"
     },
@@ -3109,11 +3109,29 @@
   },
   "adminNotifications": {
     "eyebrow": "Hộp thư",
+    "eyebrowNote": "Cập nhật realtime",
     "title": "Thông báo",
-    "description": "Thông báo hệ thống gửi tới quản trị viên.",
+    "description": "Thông báo hệ thống gửi tới quản trị viên — tự động cập nhật theo thời gian thực.",
+    "refresh": "Làm mới",
+    "markAllRead": "Đánh dấu tất cả đã đọc",
+    "markRead": "Đánh dấu đã đọc",
+    "all": "Tất cả",
+    "unreadOnly": "Chưa đọc",
+    "loadMore": "Tải thêm thông báo",
+    "loading": "Đang tải thông báo...",
     "emptyTitle": "Chưa có thông báo nào",
-    "emptyText": "Backend chưa có API thông báo. Khi có, các sự kiện như đối tác gửi hồ sơ, địa điểm hoặc bản sửa mới sẽ hiện ở đây.",
-    "goReview": "Xem việc chờ duyệt"
+    "emptyText": "Khi có đối tác gửi hồ sơ, địa điểm mới, bản sửa, đánh giá bị báo cáo hoặc giao dịch quảng cáo cần kiểm tra, thông báo sẽ hiện ngay tại đây.",
+    "emptyUnreadTitle": "Bạn đã đọc hết thông báo",
+    "emptyUnreadText": "Không còn thông báo chưa đọc trong mục này.",
+    "goReview": "Về bảng điều khiển",
+    "categories": {
+      "LISTING": "Niêm yết",
+      "ADS": "Quảng cáo",
+      "REVIEW": "Đánh giá",
+      "TRIP": "Chuyến đi",
+      "WEATHER": "Thời tiết",
+      "OTHER": "Khác"
+    }
   },
   "adminReports": {
     "eyebrow": "Thống kê",

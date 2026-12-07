@@ -2,8 +2,8 @@ import { type DragEvent, useEffect, useRef, useState } from 'react';
 import { Icon, PhotoLightbox } from '@/shared/components';
 import { errorMessage } from '@/client/api/http';
 import type { PlaceImage } from '@/client/api/types';
-import { ACCEPTED_IMAGE_TYPES, MAX_IMAGE_BYTES, uploadApi } from '@/client/api/uploadApi';
-import { MAX_IMAGES } from '@/client/partner/placeFormat';
+import { ACCEPTED_IMAGE_TYPES, uploadApi } from '@/client/api/uploadApi';
+import { DEFAULT_SITE_LIMITS, useSiteInfo } from '@/client/api/useSiteInfo';
 
 /** Ảnh đang tải lên (xem trước bằng file trong máy) */
 interface Pending {
@@ -13,9 +13,9 @@ interface Pending {
 }
 
 /** Kiểm tra trước khi gửi — BE vẫn kiểm tra lại theo nội dung file */
-function checkFile(file: File): string | null {
+function checkFile(file: File, maxImageMb: number): string | null {
   if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) return 'Chỉ nhận ảnh jpg, png hoặc webp';
-  if (file.size > MAX_IMAGE_BYTES) return 'Ảnh tối đa 5MB';
+  if (file.size > maxImageMb * 1024 * 1024) return `Ảnh tối đa ${maxImageMb}MB`;
   return null;
 }
 
@@ -40,6 +40,10 @@ export default function PhotoEditor({
   // Nhiều ảnh tải xong gần như cùng lúc → luôn cộng vào danh sách mới nhất
   const latest = useRef(images);
   latest.current = images;
+
+  const siteInfo = useSiteInfo();
+  const maxImages = siteInfo?.limits.maxPlaceImages ?? DEFAULT_SITE_LIMITS.maxPlaceImages;
+  const maxImageMb = siteInfo?.limits.maxImageMb ?? DEFAULT_SITE_LIMITS.maxImageMb;
 
   const [pending, setPending] = useState<Pending[]>([]);
   const [dragging, setDragging] = useState(false);
@@ -72,15 +76,15 @@ export default function PhotoEditor({
 
   const addFiles = (files: FileList | File[]) => {
     setNotice('');
-    const slots = MAX_IMAGES - images.length - pending.filter((p) => p.error === null).length;
+    const slots = maxImages - images.length - pending.filter((p) => p.error === null).length;
     const list = Array.from(files);
     if (list.length > slots)
-      setNotice(`Chỉ thêm được ${Math.max(slots, 0)} ảnh nữa (tối đa ${MAX_IMAGES}).`);
+      setNotice(`Chỉ thêm được ${Math.max(slots, 0)} ảnh nữa (tối đa ${maxImages}).`);
     list.slice(0, Math.max(slots, 0)).forEach((file) => {
       const item: Pending = {
         id: nextId.current++,
         preview: URL.createObjectURL(file),
-        error: checkFile(file),
+        error: checkFile(file, maxImageMb),
       };
       setPending((current) => [...current, item]);
       if (item.error === null) void uploadOne(file, item);
@@ -108,7 +112,7 @@ export default function PhotoEditor({
     if (event.dataTransfer.files.length > 0) addFiles(event.dataTransfer.files);
   };
 
-  const full = images.length + pending.filter((p) => p.error === null).length >= MAX_IMAGES;
+  const full = images.length + pending.filter((p) => p.error === null).length >= maxImages;
 
   return (
     <div
@@ -246,8 +250,8 @@ export default function PhotoEditor({
         }}
       />
       <p className="mt-2 text-[11px] text-[#71838D]">
-        {images.length}/{MAX_IMAGES} ảnh · jpg, png, webp · tối đa 5MB/ảnh · có thể kéo thả ảnh vào
-        đây
+        {images.length}/{maxImages} ảnh · jpg, png, webp · tối đa {maxImageMb}MB/ảnh · có thể kéo thả
+        ảnh vào đây
       </p>
       {(notice || error) && <p className="mt-1 text-xs text-client-danger">{notice || error}</p>}
     </div>

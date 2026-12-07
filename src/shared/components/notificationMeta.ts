@@ -64,6 +64,14 @@ const TONES: { match: RegExp; tone: NotificationTone }[] = [
     tone: { icon: 'campaign', badge: 'bg-teal-50 text-teal-700', accent: 'bg-teal-600' },
   },
   {
+    match: /^PLACE_REVIEW_LOW_RATING$/,
+    tone: { icon: 'star_half', badge: 'bg-amber-50 text-amber-600', accent: 'bg-amber-500' },
+  },
+  {
+    match: /^PARTNER_PLACE_REVIEWED$/,
+    tone: { icon: 'rate_review', badge: 'bg-sky-50 text-sky-600', accent: 'bg-sky-500' },
+  },
+  {
     match: /_REPORTED$/,
     tone: { icon: 'flag', badge: 'bg-rose-50 text-rose-600', accent: 'bg-rose-500' },
   },

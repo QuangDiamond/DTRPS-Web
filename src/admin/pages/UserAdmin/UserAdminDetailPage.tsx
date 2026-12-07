@@ -54,6 +54,7 @@ export default function UserAdminDetailPage() {
   if (!user) return <PageLoader />;
 
   const isSelf = admin?.email === user.email;
+  const isTraveller = user.roles.includes('traveller');
   const missing = t('userAdmin.detail.notProvided');
 
   return (
@@ -110,11 +111,15 @@ export default function UserAdminDetailPage() {
           <Section icon="badge" title={t('userAdmin.detail.info')}>
             <dl>
               <Row label={t('userAdmin.detail.email')} value={user.email} />
-              <Row label={t('userAdmin.detail.phone')} value={user.phone ?? missing} />
-              <Row
-                label={t('userAdmin.detail.dateOfBirth')}
-                value={user.dateOfBirth ? displayDate(user.dateOfBirth) : missing}
-              />
+              {(isTraveller || Boolean(user.phone)) && (
+                <Row label={t('userAdmin.detail.phone')} value={user.phone ?? missing} />
+              )}
+              {(isTraveller || Boolean(user.dateOfBirth)) && (
+                <Row
+                  label={t('userAdmin.detail.dateOfBirth')}
+                  value={user.dateOfBirth ? displayDate(user.dateOfBirth) : missing}
+                />
+              )}
               <Row
                 label={t('userAdmin.detail.joined')}
                 value={user.createdAt ? displayDate(user.createdAt) : '—'}

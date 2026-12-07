@@ -3068,7 +3068,7 @@
       "travellers": "Travellers",
       "travellersHint": "Accounts with the traveller role",
       "owners": "Partners",
-      "ownersHint": "Approved business owners",
+      "ownersHint": "Accounts with the partner role",
       "suspended": "Locked",
       "suspendedHint": "Cannot sign in"
     },
@@ -3182,11 +3182,29 @@
   },
   "adminNotifications": {
     "eyebrow": "Inbox",
+    "eyebrowNote": "Live updates",
     "title": "Notifications",
-    "description": "System notifications for administrators.",
+    "description": "System notifications for administrators — updated automatically in real time.",
+    "refresh": "Refresh",
+    "markAllRead": "Mark all as read",
+    "markRead": "Mark as read",
+    "all": "All",
+    "unreadOnly": "Unread",
+    "loadMore": "Load more",
+    "loading": "Loading notifications...",
     "emptyTitle": "No notifications yet",
-    "emptyText": "The backend has no notification API yet. Once it does, events such as new partner profiles, places or change requests will show here.",
-    "goReview": "View pending reviews"
+    "emptyText": "New partner applications, place listings, edit revisions, reported reviews, and payment alerts will appear here automatically.",
+    "emptyUnreadTitle": "You are all caught up",
+    "emptyUnreadText": "There are no unread notifications in this filter.",
+    "goReview": "Back to dashboard",
+    "categories": {
+      "LISTING": "Listings",
+      "ADS": "Ads & Payments",
+      "REVIEW": "Reviews",
+      "TRIP": "Trips",
+      "WEATHER": "Weather",
+      "OTHER": "Other"
+    }
   },
   "adminReports": {
     "eyebrow": "Statistics",

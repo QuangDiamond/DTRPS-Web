@@ -543,39 +543,6 @@ export default function HomePage() {
           </ol>
         </section>
       </RevealSection>
-
-      {/* MỜI ĐỐI TÁC */}
-      <RevealSection>
-        <section className="relative mt-10 overflow-hidden rounded-[28px] bg-client-ink px-5 py-8 md:px-10">
-          <Icon
-            name="storefront"
-            className="pointer-events-none absolute -right-6 -bottom-10 text-[200px] text-white/5"
-          />
-          <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-            <div className="max-w-2xl">
-              <p className="flex items-center gap-1.5 text-[11px] font-extrabold tracking-[0.18em] text-[#FFC94D] uppercase">
-                <Icon name="handshake" className="text-[16px]" />
-                Dành cho doanh nghiệp
-              </p>
-              <p className="mt-2 text-[20px] font-extrabold text-white md:text-[26px]">
-                Đưa địa điểm của bạn đến hàng nghìn du khách
-              </p>
-              <p className="mt-1 text-[13px] leading-6 text-white/70">
-                Đăng ký đối tác, được xác minh và xuất hiện ở khu nổi bật trên trang chủ cùng gợi ý
-                chuyến đi.
-              </p>
-            </div>
-            {/* Nút CTA đối tác có vệt sáng lướt (.btn-shine trong index.css) */}
-            <Link
-              to={CLIENT_ROUTES.PARTNER}
-              className="btn-shine flex shrink-0 items-center gap-1.5 self-start rounded-full bg-[#FFC94D] px-6 py-3 text-[13px] font-extrabold text-[#4A3300] transition-transform hover:bg-[#FFD772] active:scale-95 md:self-auto"
-            >
-              Trở thành đối tác
-              <Icon name="arrow_forward" className="text-[18px]" />
-            </Link>
-          </div>
-        </section>
-      </RevealSection>
     </div>
   );
 }

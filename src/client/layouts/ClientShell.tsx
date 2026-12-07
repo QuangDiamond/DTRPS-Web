@@ -17,6 +17,7 @@ import { CLIENT_ROUTES } from '@/client/routePaths';
 import { Spinner } from '@/client/ui/Blocks';
 import { AppLogo } from '@/client/ui/Brand';
 import Avatar from '@/client/traveller/components/Avatar';
+import { useSiteInfo } from '@/client/api/useSiteInfo';
 import SiteAnnouncementBanner from './SiteAnnouncementBanner';
 
 interface NavItem {
@@ -164,6 +165,7 @@ export default function ClientShell() {
   const { profile } = usePartnerProfile();
   const [notice, setNotice] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
+  const siteInfo = useSiteInfo();
   const [showTop, setShowTop] = useState(false);
   const navRef = useRef<HTMLElement>(null);
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
@@ -451,7 +453,7 @@ export default function ClientShell() {
 
       <main
         ref={mainRef}
-        className={fullBleed ? 'min-h-0 w-full flex-1' : 'w-full px-4 pt-6 md:px-6 lg:px-10'}
+        className={fullBleed ? 'min-h-0 w-full flex-1' : 'w-full flex-1 px-4 pt-6 md:px-6 lg:px-10'}
       >
         <Suspense fallback={<Spinner />}>
           {/* Hiệu ứng chuyển trang mượt (.page-enter trong index.css) mỗi khi đổi route */}
@@ -460,6 +462,42 @@ export default function ClientShell() {
           </div>
         </Suspense>
       </main>
+
+      {!fullBleed && siteInfo && (
+        <footer className="mt-10 border-t border-[#E6E9EE] bg-white/80 px-4 py-5 text-xs text-[#5E7480] md:px-6 lg:px-10">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
+            <span className="font-semibold text-client-ink">
+              {siteInfo.siteName || 'SmartTravel'}
+            </span>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+              {siteInfo.supportEmail && (
+                <a
+                  href={`mailto:${siteInfo.supportEmail}`}
+                  className="inline-flex items-center gap-1.5 transition hover:text-[#075C66]"
+                >
+                  <Icon name="mail" className="text-[15px]" />
+                  <span>{siteInfo.supportEmail}</span>
+                </a>
+              )}
+              {siteInfo.supportPhone && (
+                <a
+                  href={`tel:${siteInfo.supportPhone.replace(/\s+/g, '')}`}
+                  className="inline-flex items-center gap-1.5 transition hover:text-[#075C66]"
+                >
+                  <Icon name="call" className="text-[15px]" />
+                  <span>{siteInfo.supportPhone}</span>
+                </a>
+              )}
+              {siteInfo.supportHours && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Icon name="schedule" className="text-[15px]" />
+                  <span>{siteInfo.supportHours}</span>
+                </span>
+              )}
+            </div>
+          </div>
+        </footer>
+      )}
 
       {/* Nút cuộn nhanh lên đầu trang khi người dùng cuộn xuống sâu */}
       <button

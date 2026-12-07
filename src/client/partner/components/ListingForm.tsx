@@ -6,6 +6,7 @@ import { checkTypes } from '@/shared/components/typePickerUtils';
 import { businessListingApi } from '@/client/api/businessListingApi';
 import { ClientApiError, errorMessage } from '@/client/api/http';
 import { mapsApi } from '@/client/api/mapsApi';
+import { DEFAULT_SITE_LIMITS, useSiteInfo } from '@/client/api/useSiteInfo';
 import type {
   BusinessListing,
   BusinessListingInput,
@@ -126,6 +127,8 @@ export default function ListingForm({
   onProposed,
   onCancel,
 }: ListingFormProps) {
+  const siteInfo = useSiteInfo();
+  const maxPlaceImages = siteInfo?.limits.maxPlaceImages ?? DEFAULT_SITE_LIMITS.maxPlaceImages;
   const [values, setValues] = useState<Values>(() => initialValues(listing));
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -400,7 +403,7 @@ export default function ListingForm({
           <PartnerSection
             icon="photo_library"
             title="Hình ảnh"
-            hint="Tối đa 10 ảnh. Ảnh bìa hiển thị đầu tiên với du khách."
+            hint={`Tối đa ${maxPlaceImages} ảnh. Ảnh bìa hiển thị đầu tiên với du khách.`}
           >
             <PhotoEditor
               images={values.images}

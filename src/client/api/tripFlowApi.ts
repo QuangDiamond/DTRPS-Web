@@ -63,6 +63,8 @@ export interface TravelPlanResponse extends CreateTravelPlanInput {
   updatedAt: string;
   /** Tổng chi phí Backend tính từ lịch trình ACTIVE; null nếu chưa có lịch trình. Khác với budget. */
   estimatedCost: number | null;
+  /** Ảnh bìa tối đa 5 địa điểm đã chọn, ưu tiên cao nhất trước — cho dải ảnh tự chuyển. */
+  coverImageUrls: string[];
 }
 
 export interface TripPlace {

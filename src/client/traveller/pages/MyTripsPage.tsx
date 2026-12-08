@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '@/shared/components';
+import Pagination from '@/shared/components/Pagination';
 import { ClientApiError, errorMessage } from '@/client/api/http';
 import { tripFlowApi, type PlanStatus, type TravelPlanResponse } from '@/client/api/tripFlowApi';
 import { CLIENT_ROUTES, editPlanPath } from '@/client/routePaths';
+import ImageSlideshow from '@/client/traveller/components/ImageSlideshow';
 import {
   PLAN_STATUS_ACTION,
   PLAN_STATUS_INFO,
@@ -15,12 +17,14 @@ import {
 import { ConfirmDialog, NoticeToast } from '@/client/ui/Overlay';
 import { routeNotice, useNotice } from '@/client/ui/useNotice';
 
-type TripFilter = 'all' | 'in_progress' | 'planned' | 'draft' | 'finished';
+/** Backend chưa hỗ trợ phân trang /travel-plans — phân trang ở FE với danh sách đã tải. */
+const PAGE_SIZE = 25;
+
+type TripFilter = 'all' | 'in_progress' | 'draft' | 'finished';
 
 const FILTERS: { id: TripFilter; label: string }[] = [
   { id: 'all', label: 'Tất cả' },
   { id: 'in_progress', label: 'Đang diễn ra' },
-  { id: 'planned', label: 'Đã lên kế hoạch' },
   { id: 'draft', label: 'Bản nháp' },
   { id: 'finished', label: 'Đã kết thúc' },
 ];
@@ -28,7 +32,6 @@ const FILTERS: { id: TripFilter; label: string }[] = [
 const EMPTY_MESSAGE: Record<TripFilter, string> = {
   all: 'Bạn chưa có chuyến đi nào.',
   in_progress: 'Hiện không có chuyến đi nào đang diễn ra.',
-  planned: 'Bạn chưa có chuyến đi nào đã lên kế hoạch.',
   draft: 'Bạn không có bản nháp nào đang lưu dở.',
   finished: 'Bạn chưa có chuyến đi nào đã kết thúc.',
 };
@@ -36,7 +39,6 @@ const EMPTY_MESSAGE: Record<TripFilter, string> = {
 function matchesTripFilter(plan: TravelPlanResponse, filter: TripFilter): boolean {
   if (filter === 'all') return true;
   if (filter === 'in_progress') return plan.status === 'IN_PROGRESS';
-  if (filter === 'planned') return plan.status === 'PLANNED';
   if (filter === 'draft') return plan.status === 'DRAFT';
   return isFinished(plan);
 }
@@ -50,13 +52,6 @@ function primaryActionLabel(plan: TravelPlanResponse): string {
 const moneyFormatter = new Intl.NumberFormat('vi-VN', {
   maximumFractionDigits: 0,
 });
-
-function formatMoney(amount: number | null, currency: string): string {
-  if (amount === null || amount === undefined) {
-    return 'Chưa đặt ngân sách';
-  }
-  return `${moneyFormatter.format(amount)} ${currency}`;
-}
 
 /**
  * Chi phí Backend tính — ưu tiên lịch trình ACTIVE, chưa có thì ước tính từ các địa điểm đã chọn.
@@ -96,10 +91,8 @@ function PlanMenu({
   onDelete: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  // Bản nháp không hiện nút "Chốt kế hoạch" (tránh chốt kế hoạch trống chưa chọn điểm/chưa xếp lịch)
-  const nextStatuses = (plan.allowedNextStatuses ?? []).filter(
-    (status) => !(plan.status === 'DRAFT' && status === 'PLANNED'),
-  );
+  // Không dùng trạng thái "Đã lên kế hoạch" (PLANNED) nữa — luôn ẩn nút "Chốt kế hoạch".
+  const nextStatuses = (plan.allowedNextStatuses ?? []).filter((status) => status !== 'PLANNED');
   const editable = canEditPlan(plan);
   const deletable = canDeletePlan(plan);
 
@@ -195,7 +188,6 @@ function PlanCard({
   opening,
   busy,
   onOpen,
-  onShare,
   onEdit,
   onChangeStatus,
   onDelete,
@@ -204,7 +196,6 @@ function PlanCard({
   opening: boolean;
   busy: boolean;
   onOpen: () => void;
-  onShare: () => void;
   onEdit: () => void;
   onChangeStatus: (status: PlanStatus) => void;
   onDelete: () => void;
@@ -218,14 +209,23 @@ function PlanCard({
   return (
     /* Hiệu ứng thẻ chuyến đi nổi nhẹ + đổ bóng mượt khi rê chuột */
     <article className="rounded-[22px] bg-white p-2.5 shadow-[0_3px_12px_rgba(19,54,74,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(19,54,74,0.1)]">
-      {/* Backend chưa trả ảnh bìa Travel Plan, nên dùng nền minh họa thay ảnh giả. */}
+      {/* Có ảnh địa điểm đã chọn thì cho chạy slideshow, không thì dùng nền minh họa. */}
       {/* Không đặt overflow-hidden ở khung này để menu thao tác không bị cắt. */}
       <div className="relative flex h-[165px] flex-col justify-between rounded-[18px] bg-[#0891B2] p-3 text-white">
-        <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-[18px]">
-          <span className="absolute -right-6 -top-8 opacity-15">
-            <Icon name="travel_explore" className="text-[170px]" />
+        {plan.coverImageUrls.length > 0 ? (
+          <>
+            <div className="pointer-events-none absolute inset-0 rounded-[18px]">
+              <ImageSlideshow images={plan.coverImageUrls} className="h-full w-full rounded-[18px]" />
+            </div>
+            <span className="pointer-events-none absolute inset-0 rounded-[18px] bg-gradient-to-t from-black/60 via-black/5 to-transparent" />
+          </>
+        ) : (
+          <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-[18px]">
+            <span className="absolute -right-6 -top-8 opacity-15">
+              <Icon name="travel_explore" className="text-[170px]" />
+            </span>
           </span>
-        </span>
+        )}
 
         <div className="relative z-10 flex items-start justify-between gap-2">
           <span
@@ -236,14 +236,6 @@ function PlanCard({
           </span>
 
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={onShare}
-              aria-label={`Chia sẻ ${plan.title}`}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-white hover:bg-white/30"
-            >
-              <Icon name="share" className="text-[18px]" />
-            </button>
             <PlanMenu
               plan={plan}
               busy={busy}
@@ -354,6 +346,7 @@ export default function MyTripsPage() {
 
   const [plans, setPlans] = useState<TravelPlanResponse[]>([]);
   const [filter, setFilter] = useState<TripFilter>('all');
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
@@ -391,12 +384,18 @@ export default function MyTripsPage() {
   const counts: Record<TripFilter, number> = {
     all: plans.length,
     in_progress: plans.filter((plan) => plan.status === 'IN_PROGRESS').length,
-    planned: plans.filter((plan) => plan.status === 'PLANNED').length,
     draft: plans.filter((plan) => plan.status === 'DRAFT').length,
     finished: plans.filter(isFinished).length,
   };
 
   const visiblePlans = plans.filter((plan) => matchesTripFilter(plan, filter));
+
+  // Đổi bộ lọc thì về lại trang 1
+  useEffect(() => {
+    setPage(1);
+  }, [filter]);
+
+  const pagedPlans = visiblePlans.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   // Backend hiện không cập nhật travel_plans.status khi tạo itinerary.
   // Vì thế phải kiểm tra GET /itineraries/active thay vì suy đoán từ DRAFT.
@@ -450,31 +449,6 @@ export default function MyTripsPage() {
       showNotice(errorMessage(caught));
     } finally {
       setBusyPlanId(null);
-    }
-  };
-
-  const sharePlan = async (plan: TravelPlanResponse) => {
-    const text = [
-      plan.title,
-      `Điểm đến: ${plan.destination}`,
-      `Thời gian: ${formatDate(plan.startDate)} - ${formatDate(plan.endDate)}`,
-      `Số người: ${plan.groupSize}`,
-      `Ngân sách: ${formatMoney(plan.budget, plan.currency)}`,
-    ].join('\n');
-
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: plan.title, text });
-      } else if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-        showNotice('Đã sao chép thông tin chuyến đi.');
-      } else {
-        showNotice('Trình duyệt không hỗ trợ chia sẻ hoặc sao chép.');
-      }
-    } catch (caught: unknown) {
-      if (!(caught instanceof DOMException && caught.name === 'AbortError')) {
-        showNotice('Không thể chia sẻ chuyến đi.');
-      }
     }
   };
 
@@ -566,21 +540,36 @@ export default function MyTripsPage() {
       {!loading &&
         !error &&
         (visiblePlans.length ? (
-          <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {visiblePlans.map((plan) => (
-              <PlanCard
-                key={plan.planId}
-                plan={plan}
-                opening={openingPlanId !== null}
-                busy={busyPlanId === plan.planId}
-                onOpen={() => void openPlan(plan)}
-                onShare={() => void sharePlan(plan)}
-                onEdit={() => navigate(editPlanPath(plan.planId))}
-                onChangeStatus={(status) => setPending({ kind: 'status', plan, status })}
-                onDelete={() => setPending({ kind: 'delete', plan })}
-              />
-            ))}
-          </div>
+          <>
+            <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {pagedPlans.map((plan) => (
+                <PlanCard
+                  key={plan.planId}
+                  plan={plan}
+                  opening={openingPlanId !== null}
+                  busy={busyPlanId === plan.planId}
+                  onOpen={() => void openPlan(plan)}
+                  onEdit={() => navigate(editPlanPath(plan.planId))}
+                  onChangeStatus={(status) => setPending({ kind: 'status', plan, status })}
+                  onDelete={() => setPending({ kind: 'delete', plan })}
+                />
+              ))}
+            </div>
+            {visiblePlans.length > PAGE_SIZE && (
+              <div className="mt-4 overflow-hidden rounded-[22px] bg-white">
+                <Pagination
+                  page={page}
+                  pageSize={PAGE_SIZE}
+                  totalItems={visiblePlans.length}
+                  itemLabel="chuyến đi"
+                  pageSizeOptions={[PAGE_SIZE]}
+                  onPageChange={setPage}
+                  onPageSizeChange={() => {}}
+                  showSummary={false}
+                />
+              </div>
+            )}
+          </>
         ) : (
           <div className="mt-4 flex flex-col items-center rounded-[22px] bg-white px-6 py-10 text-center">
             <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#C0F5FB] text-[#0891B2]">

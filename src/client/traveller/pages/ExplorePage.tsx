@@ -14,7 +14,7 @@ type ViewMode = 'grid' | 'list';
 type SortMode = 'default' | 'rating' | 'popular';
 type RatingMode = 0 | 3.5 | 4 | 4.5;
 
-const PAGE_SIZE = 24;
+const PAGE_SIZE = 25;
 const RATINGS: RatingMode[] = [0, 3.5, 4, 4.5];
 const GROUP_ICONS: Record<string, string> = {
   lodging: 'hotel',

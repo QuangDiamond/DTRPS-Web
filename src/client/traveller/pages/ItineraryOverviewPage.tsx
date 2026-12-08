@@ -32,6 +32,9 @@ import PageBar from '@/client/ui/PageBar';
 import { ConfirmDialog, NoticeToast } from '@/client/ui/Overlay';
 import { useNotice } from '@/client/ui/useNotice';
 import Avatar from '@/client/traveller/components/Avatar';
+import PlaceHighlightList, {
+  type PlaceHighlight,
+} from '@/client/traveller/components/PlaceHighlightList';
 import TripFeedbackModal from '@/client/traveller/components/TripFeedbackModal';
 import { weatherApi, type DailyForecast, type HourlyForecast } from '@/client/api/weatherApi';
 import { weatherIconName } from '@/client/weather/weatherIcons';
@@ -41,6 +44,8 @@ const FEEDBACK_PROMPT_DELAY_MS = 1_000;
 // Đồng bộ với ngưỡng cảnh báo của Backend.
 const FAR_TRAVEL_MINUTES = 60;
 const DAILY_TRAVEL_WARNING = 120;
+// Danh sách địa điểm nổi bật cạnh tên chuyến đi — cố định tối đa 5 địa điểm.
+const MAX_PLACE_HIGHLIGHTS = 5;
 
 function formatTravelDuration(minutes: number) {
   const hours = Math.floor(minutes / 60);
@@ -1836,6 +1841,26 @@ export default function ItineraryOverviewPage() {
     [overview],
   );
 
+  // Tối đa 5 địa điểm đã chọn (bỏ trùng theo placeId, giữ thứ tự xuất hiện đầu tiên) — cho danh
+  // sách ảnh tự nổi bật cạnh tên chuyến đi.
+  const placeHighlights: PlaceHighlight[] = useMemo(() => {
+    const seen = new Set<number>();
+    const result: PlaceHighlight[] = [];
+    for (const day of days) {
+      for (const activity of day.activities) {
+        if (seen.has(activity.placeId)) continue;
+        seen.add(activity.placeId);
+        result.push({
+          id: activity.placeId,
+          name: activity.placeName,
+          imageUrl: activity.imageUrl ?? '',
+        });
+        if (result.length >= MAX_PLACE_HIGHLIGHTS) return result;
+      }
+    }
+    return result;
+  }, [days]);
+
   const totalActivities = useMemo(
     () => days.reduce((sum, day) => sum + day.activities.length, 0),
     [days],
@@ -2017,7 +2042,7 @@ export default function ItineraryOverviewPage() {
       {/* LỊCH TRÌNH BACKEND TRẢ VỀ */}
       {!loading && !error && !notFound && overview && (
         <>
-          <section className="relative overflow-hidden rounded-[28px] bg-[#12344A] px-6 py-8 text-white shadow-[0_12px_30px_rgba(8,47,73,0.12)] sm:px-9 sm:py-10">
+          <section className="relative overflow-hidden rounded-[28px] bg-[#12344A] px-6 py-5 text-white shadow-[0_12px_30px_rgba(8,47,73,0.12)] sm:px-9 sm:py-6">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[#0891B2]" />
             <div
               aria-hidden="true"
@@ -2027,7 +2052,7 @@ export default function ItineraryOverviewPage() {
               aria-hidden="true"
               className="pointer-events-none absolute -bottom-40 right-24 h-[330px] w-[330px] rounded-full border-[46px] border-white/[0.06]"
             />
-            <div className="relative flex flex-wrap items-end justify-between gap-6">
+            <div className="relative flex flex-wrap items-start justify-between gap-6">
               <div className="min-w-0 max-w-2xl">
                 <p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-[#BCE6EB]">
                   <Icon name="route" className="text-[20px]" />
@@ -2050,14 +2075,17 @@ export default function ItineraryOverviewPage() {
                   <p className="mt-4 text-sm leading-6 text-[#D4EDEF]">{overview.itineraryNotes}</p>
                 )}
               </div>
-              <div className="shrink-0 rounded-2xl border border-white/15 bg-white/10 px-4 py-3">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-[#D3EDF0]">
-                  <Icon name="event_available" className="text-[18px]" />
-                  {planStatus ? STATUS_LABELS[planStatus] : 'Lịch trình của bạn'}
-                </p>
-                <p className="mt-1 text-xs text-[#C1E6EA]">Phiên bản {overview.versionNumber}</p>
+              <div className="flex shrink-0 flex-col items-end gap-3">
+                <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-[#D3EDF0]">
+                    <Icon name="event_available" className="text-[18px]" />
+                    {planStatus ? STATUS_LABELS[planStatus] : 'Lịch trình của bạn'}
+                  </p>
+                  <p className="mt-1 text-xs text-[#C1E6EA]">Phiên bản {overview.versionNumber}</p>
+                </div>
               </div>
             </div>
+            <PlaceHighlightList items={placeHighlights} className="relative -mt-40 w-full" />
           </section>
 
           <div className="mt-4 grid grid-cols-2 gap-3 sm:mt-5 sm:gap-4 lg:grid-cols-4">

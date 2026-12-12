@@ -9,6 +9,7 @@ import type {
   Paged,
   PlatformSettingsView,
   RuleSettingsForm,
+  RecommendationSettings,
   SiteInfo,
 } from '@/admin/types';
 import { ENDPOINTS } from './endpoints';
@@ -23,6 +24,11 @@ export const systemAdminService = {
     }),
   saveRules: (form: RuleSettingsForm) =>
     apiRequest<PlatformSettingsView>(ENDPOINTS.system.settingsSection('rules'), {
+      method: 'PUT',
+      body: form,
+    }),
+  saveRecommendation: (form: RecommendationSettings) =>
+    apiRequest<PlatformSettingsView>(ENDPOINTS.system.settingsSection('recommendation'), {
       method: 'PUT',
       body: form,
     }),

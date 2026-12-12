@@ -13,6 +13,7 @@ export function SettingsCard({
   meta,
   dirty,
   saving,
+  saveDisabled = false,
   remoteChanged,
   badge,
   onSave,
@@ -25,6 +26,7 @@ export function SettingsCard({
   meta: SettingsSectionMeta;
   dirty: boolean;
   saving: boolean;
+  saveDisabled?: boolean;
   /** Admin khác vừa lưu trong lúc mình đang sửa */
   remoteChanged: boolean;
   badge?: ReactNode;
@@ -38,7 +40,7 @@ export function SettingsCard({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        onSave();
+        if (!saveDisabled) onSave();
       }}
       className="overflow-hidden rounded-2xl bg-surface-container-lowest shadow-sm"
     >
@@ -100,7 +102,7 @@ export function SettingsCard({
           >
             {t('systemSettings.form.discard')}
           </Button>
-          <Button type="submit" icon="save" loading={saving} disabled={!dirty || saving}>
+          <Button type="submit" icon="save" loading={saving} disabled={!dirty || saving || saveDisabled}>
             {saving ? t('systemSettings.form.saving') : t('systemSettings.form.save')}
           </Button>
         </div>

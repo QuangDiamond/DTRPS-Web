@@ -3813,10 +3813,25 @@
     }
   },
   "systemSettings": {
+    "recommendation": {
+      "title": "Trọng số gợi ý địa điểm",
+      "unavailable": "Backend đang chạy chưa hỗ trợ cài đặt trọng số gợi ý. Hãy thử lại sau khi backend được cập nhật.",
+      "subtitle": "Chỉnh trọng số cho từng chế độ ưu tiên. Điểm sao lấy từ các đánh giá đang hiển thị.",
+      "balanced": "Mặc định",
+      "place": "Ưu tiên địa điểm",
+      "budget": "Ưu tiên ngân sách",
+      "semantic": "Khớp ngữ nghĩa",
+      "category": "Khớp loại hình",
+      "budgetField": "Ngân sách",
+      "rating": "Sao đánh giá",
+      "total": "Tổng {{value}}%",
+      "invalid": "Mỗi trọng số phải là số nguyên từ 0 đến 100. Tổng mỗi chế độ phải bằng 100%."
+    },
     "eyebrow": "Quản trị hệ thống",
     "title": "Cài đặt hệ thống",
     "description": "Nhật ký hoạt động, tình trạng dịch vụ ngoài, quy tắc nghiệp vụ, thông báo toàn hệ thống và thông tin liên hệ.",
     "tabs": {
+      "recommendation": "Trọng số gợi ý",
       "audit": "Nhật ký",
       "integrations": "Dịch vụ ngoài",
       "rules": "Quy tắc",

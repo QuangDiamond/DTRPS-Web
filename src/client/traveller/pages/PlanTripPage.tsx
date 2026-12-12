@@ -3,7 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '@/shared/components';
 import { errorMessage } from '@/client/api/http';
 import { referenceApi } from '@/client/api/referenceApi';
-import { tripFlowApi, type TravelPace, type TripRecommendationOptions, type TripTransport } from '@/client/api/tripFlowApi';
+import { tripFlowApi, type DiningStyle, type TravelPace, type TripRecommendationOptions, type TripTransport } from '@/client/api/tripFlowApi';
+import DiningStylePicker from '@/client/traveller/components/DiningStylePicker';
 import type { CategoryGroup, ReferenceItem, TravelPreferences } from '@/client/api/types';
 import { userApi } from '@/client/api/userApi';
 import { CLIENT_ROUTES } from '@/client/routePaths';
@@ -143,7 +144,9 @@ export default function PlanTripPage() {
   const [provincesFailed, setProvincesFailed] = useState(false);
   const [provinceCodes, setProvinceCodes] = useState<string[]>(() => favoriteProvinceCodes);
   const [transports, setTransports] = useState<TripTransport[]>(['car']);
-  const [dining, setDining] = useState<TripRecommendationOptions['dining']>('ANY');
+  const [diningOverride, setDiningOverride] = useState<DiningStyle[] | null>(null);
+  const [prefersVegetarian, setPrefersVegetarian] = useState(false);
+  const diningStyles: DiningStyle[] = diningOverride ?? (prefersVegetarian ? ['VEGETARIAN'] : []);
   const [lodgingCodes, setLodgingCodes] = useState<string[]>([]);
   const [priority, setPriority] = useState<TripRecommendationOptions['priority']>('DEFAULT');
   const [startDate, setStartDate] = useState(() => addDays(new Date(), 7));
@@ -203,7 +206,7 @@ export default function PlanTripPage() {
         const preferences = preferencesResult.value;
         setSavedCategoryCodes(initialCategories(groups, preferences));
         setSavedExperiencePreferences(preferences.experiencePreferences);
-        if (preferences.specialNeeds.includes('vegetarian')) setDining('VEGETARIAN');
+        setPrefersVegetarian(preferences.specialNeeds.includes('vegetarian'));
       },
     );
     return () => {
@@ -279,7 +282,7 @@ export default function PlanTripPage() {
       const saved = await tripFlowApi.createPlan({
         title: tripNameInput.trim().slice(0, 255),
         destination: destinations[0].name,
-        recommendationOptions: { provinceCodes, transports, dining, lodgingCodes, priority },
+        recommendationOptions: { provinceCodes, transports, diningStyles, lodgingCodes, priority },
         startDate: toInputDate(startDate),
         endDate: toInputDate(endDate),
         budget, // Tổng ngân sách chính xác người dùng đã nhập.
@@ -485,13 +488,8 @@ export default function PlanTripPage() {
             ))}
           </div>
         </SectionCard>
-        <SectionCard icon="restaurant" title="Ăn uống" subtitle="Lựa chọn ăn chay được lấy mặc định từ hồ sơ sở thích">
-          <select aria-label="Phong cách ăn uống" value={dining}
-            onChange={(event) => setDining(event.target.value as TripRecommendationOptions['dining'])}
-            className="h-12 w-full rounded-2xl border border-[#E3E7F0] bg-[#F8F8FF] px-3 text-sm">
-            <option value="ANY">Mọi phong cách</option>
-            <option value="VEGETARIAN">Ăn chay</option>
-          </select>
+        <SectionCard icon="restaurant" title="Ăn uống" subtitle="Có thể chọn nhiều phong cách">
+          <DiningStylePicker value={diningStyles} onChange={setDiningOverride} />
         </SectionCard>
         <SectionCard icon="place" title="Nghỉ ngơi" subtitle="Chọn loại lưu trú hoặc để trống để xem tất cả">
           <div className="flex flex-wrap gap-2">

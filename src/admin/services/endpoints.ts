@@ -124,7 +124,7 @@ export const ENDPOINTS = {
   // Cài đặt hệ thống, nhật ký hoạt động, tình trạng dịch vụ ngoài
   system: {
     settings: '/admin/settings',
-    settingsSection: (section: 'general' | 'rules' | 'announcement') =>
+    settingsSection: (section: 'general' | 'rules' | 'recommendation' | 'announcement') =>
       `/admin/settings/${section}`,
     auditLogs: '/admin/audit-logs',
     auditFilters: '/admin/audit-logs/filters',

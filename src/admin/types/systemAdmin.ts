@@ -34,7 +34,18 @@ export interface SettingsSectionMeta {
   updatedBy: string | null;
 }
 
+export interface RecommendationWeights {
+  semantic: number;
+  category: number;
+  budget: number;
+  rating: number;
+}
+
+export type RecommendationSettings = Record<'balanced' | 'place' | 'budget', RecommendationWeights>;
+
 export interface PlatformSettingsView {
+  recommendation?: RecommendationSettings;
+  recommendationMeta?: SettingsSectionMeta;
   general: GeneralSettingsForm;
   generalMeta: SettingsSectionMeta;
   rules: RuleSettingsForm;

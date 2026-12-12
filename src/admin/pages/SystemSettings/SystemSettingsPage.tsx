@@ -18,6 +18,7 @@ import AnnouncementTab from './components/AnnouncementTab';
 import AuditLogTab from './components/AuditLogTab';
 import GeneralTab from './components/GeneralTab';
 import IntegrationsTab from './components/IntegrationsTab';
+import RecommendationTab from './components/RecommendationTab';
 import RulesTab from './components/RulesTab';
 import { FORM_TABS, isSystemTab, SYSTEM_TABS, type SystemTab } from './systemSettingsUtils';
 
@@ -125,6 +126,21 @@ export default function SystemSettingsPage() {
           <div className="h-80 animate-pulse rounded-2xl bg-surface-container-lowest shadow-sm" />
         ) : tab === 'rules' ? (
           <RulesTab view={view} onSaved={setView} onDirtyChange={onDirtyChange} />
+        ) : tab === 'recommendation' ? (
+          view.recommendation?.balanced && view.recommendation.place && view.recommendation.budget ? (
+            <RecommendationTab
+              settings={view.recommendation}
+              meta={view.recommendationMeta ?? { updatedAt: null, updatedBy: null }}
+              onSaved={setView}
+              onDirtyChange={onDirtyChange}
+            />
+          ) : (
+            <ErrorState
+              title={t('systemSettings.recommendation.title')}
+              message={t('systemSettings.recommendation.unavailable')}
+              onRetry={loadSettings}
+            />
+          )
         ) : tab === 'announcement' ? (
           <AnnouncementTab view={view} onSaved={setView} onDirtyChange={onDirtyChange} />
         ) : (

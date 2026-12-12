@@ -6,12 +6,13 @@ import type {
   TranslationKey,
 } from '@/admin/types';
 
-export type SystemTab = 'audit' | 'integrations' | 'rules' | 'announcement' | 'general';
+export type SystemTab = 'audit' | 'integrations' | 'rules' | 'recommendation' | 'announcement' | 'general';
 
 export const SYSTEM_TABS: { value: SystemTab; icon: string }[] = [
   { value: 'audit', icon: 'history' },
   { value: 'integrations', icon: 'hub' },
   { value: 'rules', icon: 'rule' },
+  { value: 'recommendation', icon: 'tune' },
   { value: 'announcement', icon: 'campaign' },
   { value: 'general', icon: 'info' },
 ];
@@ -20,7 +21,7 @@ export const isSystemTab = (value: string | null): value is SystemTab =>
   SYSTEM_TABS.some((tab) => tab.value === value);
 
 /** Tab có form lưu được (cần chặn rời trang khi chưa lưu) */
-export const FORM_TABS: SystemTab[] = ['rules', 'announcement', 'general'];
+export const FORM_TABS: SystemTab[] = ['rules', 'recommendation', 'announcement', 'general'];
 
 /** Lỗi hiển thị: key dịch + tham số */
 export interface FieldError {

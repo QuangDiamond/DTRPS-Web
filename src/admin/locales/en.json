@@ -3886,10 +3886,25 @@
     }
   },
   "systemSettings": {
+    "recommendation": {
+      "title": "Place recommendation weights",
+      "unavailable": "The running backend does not support recommendation weight settings yet. Retry after it has been updated.",
+      "subtitle": "Adjust each priority mode. The star score uses ratings from visible reviews.",
+      "balanced": "Default",
+      "place": "Prioritize place match",
+      "budget": "Prioritize budget",
+      "semantic": "Semantic match",
+      "category": "Category match",
+      "budgetField": "Budget",
+      "rating": "Star rating",
+      "total": "Total {{value}}%",
+      "invalid": "Enter whole numbers from 0 to 100. Each mode must total 100%."
+    },
     "eyebrow": "System administration",
     "title": "System settings",
     "description": "Activity log, external service health, business rules, site-wide announcement and contact info.",
     "tabs": {
+      "recommendation": "Recommendation weights",
       "audit": "Activity log",
       "integrations": "External services",
       "rules": "Rules",

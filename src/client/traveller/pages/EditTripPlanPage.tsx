@@ -6,6 +6,7 @@ import { ClientApiError, errorMessage } from '@/client/api/http';
 import { referenceApi } from '@/client/api/referenceApi';
 import {
   tripFlowApi,
+  type DiningStyle,
   type TravelPace,
   type TravelPlanResponse,
   type TripRecommendationOptions,
@@ -13,6 +14,7 @@ import {
 } from '@/client/api/tripFlowApi';
 import type { CategoryGroup, ReferenceItem } from '@/client/api/types';
 import { CLIENT_ROUTES } from '@/client/routePaths';
+import DiningStylePicker from '@/client/traveller/components/DiningStylePicker';
 import SectionCard from '@/client/traveller/components/SectionCard';
 import { categoryCodesToTypes, typesToCategoryCodes } from '@/client/traveller/data/planForm';
 import { canEditPlan, planStatusInfo } from '@/client/traveller/data/planStatus';
@@ -43,7 +45,7 @@ interface FormState {
   groupCodes: string[];
   typeCodes: string[];
   transports: TripTransport[];
-  dining: TripRecommendationOptions['dining'];
+  diningStyles: DiningStyle[];
   lodgingCodes: string[];
   priority: TripRecommendationOptions['priority'];
 }
@@ -71,7 +73,7 @@ function toForm(plan: TravelPlanResponse, groups: CategoryGroup[]): FormState {
     groupCodes: types.groupCodes,
     typeCodes: types.typeCodes,
     transports: options?.transports ?? ['car'],
-    dining: options?.dining ?? 'ANY',
+    diningStyles: options?.diningStyles ?? (options?.dining && options.dining !== 'ANY' ? [options.dining] : []),
     lodgingCodes: options?.lodgingCodes ?? [],
     priority: options?.priority ?? 'DEFAULT',
   };
@@ -243,7 +245,8 @@ export default function EditTripPlanPage() {
               ...options,
               provinceCodes: form.provinceCodes,
               transports: form.transports,
-              dining: form.dining,
+              dining: null,
+              diningStyles: form.diningStyles,
               lodgingCodes: form.lodgingCodes,
               priority: form.priority,
             }
@@ -467,18 +470,8 @@ export default function EditTripPlanPage() {
             </SectionCard>
 
             {/* ĂN UỐNG */}
-            <SectionCard icon="restaurant" title="Ăn uống" subtitle="Lựa chọn phong cách ăn uống">
-              <select
-                aria-label="Phong cách ăn uống"
-                value={form.dining}
-                onChange={(event) =>
-                  update('dining', event.target.value as TripRecommendationOptions['dining'])
-                }
-                className={`${inputClass} cursor-pointer`}
-              >
-                <option value="ANY">Mọi phong cách</option>
-                <option value="VEGETARIAN">Ăn chay</option>
-              </select>
+            <SectionCard icon="restaurant" title="Ăn uống" subtitle="Có thể chọn nhiều phong cách">
+              <DiningStylePicker value={form.diningStyles} onChange={(styles) => update('diningStyles', styles)} />
             </SectionCard>
 
             {/* NGHỈ NGƠI */}

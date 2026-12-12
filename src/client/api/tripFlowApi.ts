@@ -14,12 +14,14 @@ export type TravelPace = 'RELAXED' | 'BALANCED' | 'PACKED';
 export type PlanStatus = 'DRAFT' | 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 
 export type TripTransport = 'walk' | 'car' | 'motorbike';
+export type DiningStyle = 'VEGETARIAN' | 'LOCAL' | 'INTERNATIONAL' | 'SEAFOOD' | 'BUFFET' | 'FAST_FOOD' | 'PASTRIES';
 
 export interface TripRecommendationOptions {
   provinceCodes: string[];
   transports?: TripTransport[];
   transport?: TripTransport | 'bus' | 'train' | 'plane' | null;
-  dining: 'ANY' | 'VEGETARIAN';
+  dining?: 'ANY' | DiningStyle | null;
+  diningStyles?: DiningStyle[] | null;
   lodgingCodes: string[];
   priority: 'DEFAULT' | 'PLACE' | 'BUDGET';
 }
@@ -94,6 +96,7 @@ export interface TripPlace {
 }
 
 export interface AiScoreBreakdown {
+  ratingScore?: number | null;
   semanticScore: number | null;
   categoryScore: number;
   budgetScore: number;

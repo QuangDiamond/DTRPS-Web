@@ -122,9 +122,19 @@ export function openLiveStream(options: LiveStreamOptions): () => void {
   };
 }
 
-/** Thời gian tương đối tiếng Việt: "Vừa xong", "5 phút trước"… */
-export function timeAgo(iso: string, now = Date.now()): string {
+/** Thời gian tương đối: "Vừa xong", "5 phút trước" / "Just now", "5 min ago"… */
+export function timeAgo(iso: string, now = Date.now(), lang: 'vi' | 'en' = 'vi'): string {
   const seconds = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
+  if (lang === 'en') {
+    if (seconds < 45) return 'Just now';
+    const minutes = Math.round(seconds / 60);
+    if (minutes < 60) return `${minutes} min ago`;
+    const hours = Math.round(minutes / 60);
+    if (hours < 24) return `${hours} hr ago`;
+    const days = Math.round(hours / 24);
+    if (days < 7) return `${days}d ago`;
+    return new Date(iso).toLocaleDateString('en-GB');
+  }
   if (seconds < 45) return 'Vừa xong';
   const minutes = Math.round(seconds / 60);
   if (minutes < 60) return `${minutes} phút trước`;

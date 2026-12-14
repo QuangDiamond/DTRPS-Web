@@ -1216,7 +1216,8 @@
     "pagination": {
       "showing": "Hiển thị <c0>{{start}} - {{end}}</c0> trong tổng số <c1>{{totalItems}}</c1> {{itemLabel}}",
       "rowsPerPage": "Hiển thị mỗi trang:",
-      "previous": "Trước"
+      "previous": "Trước",
+      "next": "Sau"
     },
     "sendMessageModal": {
       "send": "Gửi",

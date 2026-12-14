@@ -1,4 +1,5 @@
 import { type ReactNode, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import LiveToastStack from '@/shared/components/LiveToastStack';
 import { useAuth } from '@/admin/hooks/useAuth';
@@ -15,6 +16,8 @@ import { LiveContext } from './liveContext';
 export default function LiveProvider({ children }: { children: ReactNode }) {
   const { admin } = useAuth();
   const navigate = useNavigate();
+  const { i18n } = useTranslation();
+  const lang: 'vi' | 'en' = i18n.language.startsWith('en') ? 'en' : 'vi';
   const api = useMemo<NotificationApi | null>(
     () =>
       admin
@@ -35,6 +38,7 @@ export default function LiveProvider({ children }: { children: ReactNode }) {
     <LiveContext.Provider value={center}>
       {children}
       <LiveToastStack
+        lang={lang}
         toasts={center.toasts}
         onClose={center.dismissToast}
         onOpen={(toast) => {

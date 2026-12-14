@@ -23,6 +23,7 @@ interface NotificationBellProps {
   onMarkAllRead: () => void;
   /** dark: nền header xanh đậm (khu du khách / đối tác) · light: header trắng (admin) */
   tone?: 'light' | 'dark';
+  lang?: 'vi' | 'en';
   buttonClassName?: string;
 }
 
@@ -43,19 +44,21 @@ export default function NotificationBell({
   onSelect,
   onMarkAllRead,
   tone = 'light',
+  lang = 'vi',
   buttonClassName = '',
 }: NotificationBellProps) {
+  const isEn = lang === 'en';
   const categoryNames = Object.keys(categories);
   // Chỉ một nhóm thì tab nhóm trùng "Tất cả" — không hiện thanh tab
   const tabs =
     categoryNames.length > 1
       ? [
-          { value: 'all', label: 'Tất cả', icon: 'apps', count: 0 },
+          { value: 'all', label: isEn ? 'All' : 'Tất cả', icon: 'apps', count: 0 },
           ...categoryNames.map((category) => {
             const meta = NOTIFICATION_CATEGORIES[category] ?? NOTIFICATION_CATEGORIES.OTHER;
             return {
               value: category,
-              label: categoryLabels?.[category] ?? meta.label,
+              label: categoryLabels?.[category] ?? (isEn ? meta.labelEn : meta.label),
               icon: meta.icon,
               count: categories[category],
             };
@@ -93,7 +96,15 @@ export default function NotificationBell({
       <button
         type="button"
         onClick={toggle}
-        aria-label={unread > 0 ? `Thông báo, ${unread} chưa đọc` : 'Thông báo'}
+        aria-label={
+          unread > 0
+            ? isEn
+              ? `Notifications, ${unread} unread`
+              : `Thông báo, ${unread} chưa đọc`
+            : isEn
+              ? 'Notifications'
+              : 'Thông báo'
+        }
         aria-expanded={open}
         className={`relative flex h-10 w-10 items-center justify-center rounded-full transition-colors ${
           tone === 'dark'
@@ -117,24 +128,32 @@ export default function NotificationBell({
         <div className="absolute top-12 right-0 z-50 w-[min(92vw,380px)] origin-top-right overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-[0_18px_48px_rgba(15,23,42,0.18)]">
           <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2.5">
             <div className="min-w-0">
-              <p className="text-[16px] leading-tight font-bold text-slate-900">Thông báo</p>
+              <p className="text-[16px] leading-tight font-bold text-slate-900">
+                {isEn ? 'Notifications' : 'Thông báo'}
+              </p>
               <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500">
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${connected ? 'bg-emerald-500' : 'bg-slate-300'}`}
                 />
-                {connected ? 'Đang cập nhật trực tiếp' : 'Đang kết nối lại…'}
+                {connected
+                  ? isEn
+                    ? 'Live updates'
+                    : 'Đang cập nhật trực tiếp'
+                  : isEn
+                    ? 'Reconnecting…'
+                    : 'Đang kết nối lại…'}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <div className="flex rounded-full bg-slate-100 p-0.5 text-[12px] font-semibold">
                 {[
-                  { unreadOnly: false, label: 'Tất cả' },
-                  { unreadOnly: true, label: 'Chưa đọc' },
+                  { unreadOnly: false, label: isEn ? 'All' : 'Tất cả' },
+                  { unreadOnly: true, label: isEn ? 'Unread' : 'Chưa đọc' },
                 ].map((option) => {
                   const active = filter.unreadOnly === option.unreadOnly;
                   return (
                     <button
-                      key={option.label}
+                      key={String(option.unreadOnly)}
                       type="button"
                       aria-pressed={active}
                       onClick={() => {
@@ -160,8 +179,8 @@ export default function NotificationBell({
                 type="button"
                 onClick={onMarkAllRead}
                 disabled={unread === 0}
-                title="Đánh dấu tất cả đã đọc"
-                aria-label="Đánh dấu tất cả đã đọc"
+                title={isEn ? 'Mark all as read' : 'Đánh dấu tất cả đã đọc'}
+                aria-label={isEn ? 'Mark all as read' : 'Đánh dấu tất cả đã đọc'}
                 className="flex h-8 w-8 items-center justify-center rounded-full text-teal-700 transition-colors hover:bg-teal-50 disabled:cursor-default disabled:text-slate-300 disabled:hover:bg-transparent"
               >
                 <Icon name="done_all" className="text-[19px]" />
@@ -172,7 +191,7 @@ export default function NotificationBell({
           {tabs.length > 0 && (
             <div
               role="tablist"
-              aria-label="Nhóm thông báo"
+              aria-label={isEn ? 'Notification categories' : 'Nhóm thông báo'}
               className="flex border-b border-slate-100 px-2"
             >
               {tabs.map((item) => {
@@ -235,10 +254,18 @@ export default function NotificationBell({
                   <Icon name="notifications_off" className="text-[26px]" />
                 </span>
                 <p className="text-[13px] font-semibold text-slate-700">
-                  {filter.unreadOnly ? 'Không còn thông báo chưa đọc' : 'Chưa có thông báo'}
+                  {filter.unreadOnly
+                    ? isEn
+                      ? 'No unread notifications'
+                      : 'Không còn thông báo chưa đọc'
+                    : isEn
+                      ? 'No notifications yet'
+                      : 'Chưa có thông báo'}
                 </p>
                 <p className="text-[12px] text-slate-500">
-                  Kết quả duyệt và các thay đổi mới sẽ hiện ở đây.
+                  {isEn
+                    ? 'Updates and new alerts will appear here.'
+                    : 'Kết quả duyệt và các thay đổi mới sẽ hiện ở đây.'}
                 </p>
               </div>
             ) : (
@@ -277,7 +304,7 @@ export default function NotificationBell({
                             {item.message}
                           </span>
                           <span className="mt-1 block text-[11px] text-slate-400">
-                            {timeAgo(item.createdAt)}
+                            {timeAgo(item.createdAt, undefined, lang)}
                           </span>
                         </span>
                       </button>
@@ -298,7 +325,7 @@ export default function NotificationBell({
                 ) : (
                   <Icon name="expand_more" className="text-[18px]" />
                 )}
-                {loadingMore ? 'Đang tải…' : 'Xem thêm'}
+                {loadingMore ? (isEn ? 'Loading…' : 'Đang tải…') : isEn ? 'Load more' : 'Xem thêm'}
               </button>
             )}
           </div>

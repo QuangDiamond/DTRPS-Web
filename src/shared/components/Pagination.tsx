@@ -107,7 +107,7 @@ export default function Pagination({
           onClick={() => onPageChange(page + 1)}
           className="flex h-9 items-center gap-1 rounded-lg px-3 font-label-md text-label-md font-semibold text-on-surface transition-all hover:bg-surface-container-high disabled:opacity-40"
         >
-          <span>Sau</span>
+          <span>{t('components.pagination.next')}</span>
           <Icon name="chevron_right" className="text-[18px]" />
         </button>
       </div>

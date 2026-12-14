@@ -7,12 +7,15 @@ export default function LiveToastStack({
   toasts,
   onOpen,
   onClose,
+  lang = 'vi',
 }: {
   toasts: LiveToast[];
   onOpen: (toast: LiveToast) => void;
   onClose: (key: number) => void;
+  lang?: 'vi' | 'en';
 }) {
   if (toasts.length === 0) return null;
+  const isEn = lang === 'en';
   return (
     <div
       className="pointer-events-none fixed right-4 bottom-20 z-[70] flex w-[min(92vw,360px)] flex-col gap-2.5 md:bottom-6"
@@ -46,14 +49,15 @@ export default function LiveToastStack({
                 </span>
                 {toast.event.link && (
                   <span className="mt-1.5 inline-flex items-center gap-0.5 text-[11px] font-semibold text-teal-700">
-                    Xem chi tiết <Icon name="arrow_forward" className="text-[13px]" />
+                    {isEn ? 'View details' : 'Xem chi tiết'}{' '}
+                    <Icon name="arrow_forward" className="text-[13px]" />
                   </span>
                 )}
               </span>
             </button>
             <button
               type="button"
-              aria-label="Đóng"
+              aria-label={isEn ? 'Close' : 'Đóng'}
               onClick={() => onClose(toast.key)}
               className="absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600"
             >

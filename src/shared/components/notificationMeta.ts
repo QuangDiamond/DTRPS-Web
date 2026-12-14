@@ -1,11 +1,14 @@
 /** Tab chuông theo nhóm BE trả về (NotificationCategory) — tên ngắn để vừa một hàng */
-export const NOTIFICATION_CATEGORIES: Record<string, { label: string; icon: string }> = {
-  LISTING: { label: 'Niêm yết', icon: 'storefront' },
-  ADS: { label: 'Quảng cáo', icon: 'campaign' },
-  REVIEW: { label: 'Đánh giá', icon: 'reviews' },
-  TRIP: { label: 'Chuyến đi', icon: 'luggage' },
-  WEATHER: { label: 'Thời tiết', icon: 'thunderstorm' },
-  OTHER: { label: 'Khác', icon: 'notifications' },
+export const NOTIFICATION_CATEGORIES: Record<
+  string,
+  { label: string; labelEn: string; icon: string }
+> = {
+  LISTING: { label: 'Niêm yết', labelEn: 'Listings', icon: 'storefront' },
+  ADS: { label: 'Quảng cáo', labelEn: 'Ads', icon: 'campaign' },
+  REVIEW: { label: 'Đánh giá', labelEn: 'Reviews', icon: 'reviews' },
+  TRIP: { label: 'Chuyến đi', labelEn: 'Trips', icon: 'luggage' },
+  WEATHER: { label: 'Thời tiết', labelEn: 'Weather', icon: 'thunderstorm' },
+  OTHER: { label: 'Khác', labelEn: 'Other', icon: 'notifications' },
 };
 
 /** Icon + màu cho từng loại thông báo (theo hậu tố của type, ví dụ LISTING_APPROVED) */

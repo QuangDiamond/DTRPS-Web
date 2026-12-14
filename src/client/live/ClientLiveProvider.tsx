@@ -1,8 +1,9 @@
 import { type ReactNode, useContext, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import LiveToastStack from '@/shared/components/LiveToastStack';
 import { currentAccessToken } from '@/client/api/http';
 import { notificationApi } from '@/client/api/notificationApi';
+import { useClientI18n } from '@/client/i18n/clientI18nContext';
 import { PartnerProfileContext } from '@/client/partner/partnerProfileContext';
 import { shouldAlertForType, useClientSettings } from '@/client/traveller/clientSettings';
 import { API_URL } from '@/shared/config';
@@ -21,6 +22,8 @@ export default function ClientLiveProvider({
   children: ReactNode;
 }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const { lang } = useClientI18n();
   const partnerProfile = useContext(PartnerProfileContext);
   const settings = useClientSettings();
   const api = useMemo(
@@ -48,6 +51,7 @@ export default function ClientLiveProvider({
     <ClientLiveContext.Provider value={center}>
       {children}
       <LiveToastStack
+        lang={pathname.startsWith('/partner') ? 'vi' : lang}
         toasts={visibleToasts}
         onClose={center.dismissToast}
         onOpen={(toast) => {

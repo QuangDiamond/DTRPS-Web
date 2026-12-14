@@ -9,14 +9,16 @@ const ICON_BUTTON_CLASS =
   'flex h-10 w-10 items-center justify-center rounded-full bg-[#F1F4F8] text-on-surface-variant transition-all hover:bg-[#E4EAF1] hover:text-on-surface';
 
 /** Admin nhận hồ sơ đối tác mới, không phải hồ sơ của mình */
-const ADMIN_CATEGORY_LABELS = { LISTING: 'Đối tác', ADS: 'Thanh toán' };
+const ADMIN_CATEGORY_LABELS_VI = { LISTING: 'Đối tác', ADS: 'Thanh toán' };
+const ADMIN_CATEGORY_LABELS_EN = { LISTING: 'Partners', ADS: 'Payments' };
 
 export default function Header() {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { admin } = useAuth();
   const live = useLive();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang: 'vi' | 'en' = i18n.language.startsWith('en') ? 'en' : 'vi';
 
   return (
     <header className="print:hidden fixed top-0 right-0 left-72 z-40 flex h-[68px] items-center justify-between gap-4 border-b border-[#E3E8EF] bg-white px-space-lg shadow-[0_1px_4px_rgba(15,23,42,0.04)]">
@@ -28,6 +30,7 @@ export default function Header() {
 
         {live && (
           <NotificationBell
+            lang={lang}
             unread={live.unread}
             items={live.items}
             loading={live.loading}
@@ -38,7 +41,7 @@ export default function Header() {
             loadingMore={live.loadingMore}
             onFilter={live.setFilter}
             onLoadMore={live.loadMore}
-            categoryLabels={ADMIN_CATEGORY_LABELS}
+            categoryLabels={lang === 'en' ? ADMIN_CATEGORY_LABELS_EN : ADMIN_CATEGORY_LABELS_VI}
             onOpen={live.loadItems}
             onMarkAllRead={live.markAllRead}
             onSelect={(item) => {

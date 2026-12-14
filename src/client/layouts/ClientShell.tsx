@@ -413,6 +413,7 @@ export default function ClientShell() {
             {live ? (
               <NotificationBell
                 tone="dark"
+                lang={partnerMode ? 'vi' : lang}
                 unread={live.unread}
                 items={live.items}
                 loading={live.loading}
@@ -438,7 +439,7 @@ export default function ClientShell() {
                     state: { from: pathname, notice: 'Đăng nhập để nhận thông báo' },
                   })
                 }
-                aria-label="Thông báo"
+                aria-label={partnerMode ? 'Thông báo' : t('Thông báo')}
                 className="relative flex h-10 w-10 items-center justify-center rounded-full bg-white/12 text-white hover:bg-white/20"
               >
                 <Icon name="notifications" className="text-[21px]" />
@@ -491,7 +492,7 @@ export default function ClientShell() {
               {siteInfo.supportHours && (
                 <span className="inline-flex items-center gap-1.5">
                   <Icon name="schedule" className="text-[15px]" />
-                  <span>{siteInfo.supportHours}</span>
+                  <span>{partnerMode ? siteInfo.supportHours : t(siteInfo.supportHours)}</span>
                 </span>
               )}
             </div>

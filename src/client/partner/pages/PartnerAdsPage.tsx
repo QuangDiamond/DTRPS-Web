@@ -96,12 +96,17 @@ function SlotPicker({ slots, onSaved }: { slots: AdSlots; onSaved: (next: AdSlot
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [confirmDropSuspended, setConfirmDropSuspended] = useState(false);
 
   useEffect(() => setSelected(initial), [initial]);
 
   const full = selected.length >= slots.maxPlaces;
   const changed =
     selected.length !== initial.length || selected.some((id) => !initial.includes(id));
+  const hasSuspended = slots.places.some((place) => place.suspended);
+  const droppingSuspended = slots.places.filter(
+    (place) => place.selected && place.suspended && !selected.includes(place.listingId),
+  );
 
   const toggle = (listingId: number) => {
     setSaved(false);
@@ -136,6 +141,15 @@ function SlotPicker({ slots, onSaved }: { slots: AdSlots; onSaved: (next: AdSlot
       <p className="mt-1 text-[12px] text-client-muted">
         Bạn có thể đổi địa điểm bất cứ lúc nào trong thời hạn gói.
       </p>
+
+      {hasSuspended && (
+        <div className="mt-3">
+          <Notice tone="warning">
+            Địa điểm có quảng cáo bị quản trị viên gỡ sẽ không thể tự chọn lại trong gói hiện tại.
+            Nếu địa điểm vẫn đang chiếm lượt, bạn có thể bỏ chọn để nhường lượt cho địa điểm khác.
+          </Notice>
+        </div>
+      )}
 
       {slots.places.length === 0 ? (
         <p className="mt-4 text-[13px] text-client-muted">Bạn chưa có địa điểm nào.</p>
@@ -176,14 +190,16 @@ function SlotPicker({ slots, onSaved }: { slots: AdSlots; onSaved: (next: AdSlot
                   <span className="block truncate text-[12px] text-client-muted">
                     {place.province ?? place.address}
                   </span>
-                  {place.ineligibleReason && !place.selected && (
+                  {place.ineligibleReason && !place.selected && !place.suspended && (
                     <span className="mt-1 block text-[11px] font-semibold text-[#976207]">
                       {place.ineligibleReason}
                     </span>
                   )}
                   {place.suspended && (
                     <span className="mt-1 block text-[11px] font-semibold text-[#AD3232]">
-                      Admin đã gỡ: {place.suspendReason}
+                      {place.selected
+                        ? `Quảng cáo bị quản trị viên gỡ: ${place.suspendReason}. Đang giữ 1 lượt — bạn có thể bỏ chọn để đổi sang địa điểm khác (không thể chọn lại trong gói hiện tại).`
+                        : `Quảng cáo đã bị quản trị viên gỡ: ${place.suspendReason}. Không thể chọn lại trong gói hiện tại.`}
                     </span>
                   )}
                 </span>
@@ -199,17 +215,40 @@ function SlotPicker({ slots, onSaved }: { slots: AdSlots; onSaved: (next: AdSlot
         </div>
       )}
       {saved && !changed && (
-        <p className="mt-3 text-[12px] font-semibold text-client-primary">Đã lưu địa điểm quảng cáo.</p>
+        <p className="mt-3 text-[12px] font-semibold text-client-primary">
+          Đã lưu địa điểm quảng cáo.
+        </p>
       )}
       <PrimaryButton
         className="mt-4 md:w-56"
         arrow={false}
         loading={saving}
         disabled={!changed}
-        onClick={() => void save()}
+        onClick={() => {
+          if (droppingSuspended.length > 0) {
+            setConfirmDropSuspended(true);
+            return;
+          }
+          void save();
+        }}
       >
         Lưu địa điểm
       </PrimaryButton>
+
+      {confirmDropSuspended && (
+        <ConfirmDialog
+          title="Bỏ chọn địa điểm bị quản trị viên gỡ?"
+          message={`Bạn đang bỏ chọn ${droppingSuspended.map((item) => `"${item.name}"`).join(', ')}. Bạn sẽ giải phóng lượt để chọn địa điểm khác, nhưng sẽ không thể chọn lại địa điểm này trong gói hiện tại (và quản trị viên cũng không thể bật lại quảng cáo cũ).`}
+          confirmLabel="Xác nhận bỏ chọn"
+          cancelLabel="Giữ lại"
+          danger
+          onConfirm={() => {
+            setConfirmDropSuspended(false);
+            void save();
+          }}
+          onClose={() => setConfirmDropSuspended(false)}
+        />
+      )}
     </Card>
   );
 }

@@ -2,9 +2,13 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '@/admin/hooks';
 import { systemAdminService } from '@/admin/services/systemAdminService';
-import type { PlatformSettingsView, RecommendationSettings, SettingsSectionMeta } from '@/admin/types';
+import type {
+  PlatformSettingsView,
+  RecommendationSettings,
+  SettingsSectionMeta,
+} from '@/admin/types';
 import { getErrorMessage } from '@/shared/utils/error';
-import { inputClass } from '../systemSettingsUtils';
+import { inputClass } from '@/admin/pages/SystemSettings/systemSettingsUtils';
 import { Field, SettingsCard } from './FormParts';
 
 const modes = ['balanced', 'place', 'budget'] as const;
@@ -33,10 +37,14 @@ export default function RecommendationTab({
   const remoteChanged = dirty && JSON.stringify(settings) !== JSON.stringify(editor.base);
   const total = (mode: (typeof modes)[number]) =>
     fields.reduce((sum, field) => sum + draft[mode][field], 0);
-  const valid = modes.every((mode) => total(mode) === 100 && fields.every((field) => {
-    const value = draft[mode][field];
-    return Number.isInteger(value) && value >= 0 && value <= 100;
-  }));
+  const valid = modes.every(
+    (mode) =>
+      total(mode) === 100 &&
+      fields.every((field) => {
+        const value = draft[mode][field];
+        return Number.isInteger(value) && value >= 0 && value <= 100;
+      }),
+  );
 
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
 
@@ -70,7 +78,11 @@ export default function RecommendationTab({
     >
       <div className="grid gap-4 xl:grid-cols-3">
         {modes.map((mode) => (
-          <fieldset key={mode} disabled={saving} className="min-w-0 rounded-xl border border-outline-variant p-4">
+          <fieldset
+            key={mode}
+            disabled={saving}
+            className="admin-card-enter min-w-0 rounded-xl border border-outline-variant p-4 transition-colors duration-200 hover:border-primary/40"
+          >
             <legend className="px-2 font-semibold text-on-surface">
               {t(`systemSettings.recommendation.${mode}`)}
             </legend>
@@ -80,7 +92,13 @@ export default function RecommendationTab({
                 const value = draft[mode][field];
                 const invalid = !Number.isInteger(value) || value < 0 || value > 100;
                 return (
-                  <Field key={field} id={id} label={t(`systemSettings.recommendation.${field === 'budget' ? 'budgetField' : field}`)}>
+                  <Field
+                    key={field}
+                    id={id}
+                    label={t(
+                      `systemSettings.recommendation.${field === 'budget' ? 'budgetField' : field}`,
+                    )}
+                  >
                     <div className="relative">
                       <input
                         id={id}
@@ -98,23 +116,35 @@ export default function RecommendationTab({
                             const base = current?.base ?? settings;
                             const draft = current?.draft ?? settings;
                             const next = { ...draft, [mode]: { ...draft[mode], [field]: value } };
-                            return JSON.stringify(next) === JSON.stringify(base) ? null : { base, draft: next };
+                            return JSON.stringify(next) === JSON.stringify(base)
+                              ? null
+                              : { base, draft: next };
                           });
                         }}
                       />
-                      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-on-surface-variant">%</span>
+                      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-on-surface-variant">
+                        %
+                      </span>
                     </div>
                   </Field>
                 );
               })}
             </div>
-            <p className={`mt-3 text-sm font-semibold ${total(mode) === 100 ? 'text-primary' : 'text-error'}`}>
-              {t('systemSettings.recommendation.total', { value: Number.isFinite(total(mode)) ? total(mode) : '–' })}
+            <p
+              className={`mt-3 text-sm font-semibold transition-colors duration-200 ${total(mode) === 100 ? 'text-primary' : 'text-error'}`}
+            >
+              {t('systemSettings.recommendation.total', {
+                value: Number.isFinite(total(mode)) ? total(mode) : '–',
+              })}
             </p>
           </fieldset>
         ))}
       </div>
-      {dirty && !valid && <p role="status" className="mt-3 text-sm text-error">{t('systemSettings.recommendation.invalid')}</p>}
+      {dirty && !valid && (
+        <p role="status" className="mt-3 animate-[fadeIn_0.2s_ease-out] text-sm text-error">
+          {t('systemSettings.recommendation.invalid')}
+        </p>
+      )}
     </SettingsCard>
   );
 }

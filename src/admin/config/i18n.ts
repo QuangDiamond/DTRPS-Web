@@ -18,15 +18,6 @@ const enResources: typeof vi = en;
 const isLanguage = (value: string | null | undefined): value is Language =>
   SUPPORTED_LANGUAGES.includes(value as Language);
 
-function readStoredLanguage(): Language {
-  try {
-    const stored = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    return isLanguage(stored) ? stored : DEFAULT_LANGUAGE;
-  } catch {
-    return DEFAULT_LANGUAGE;
-  }
-}
-
 function applyLanguage(language: string) {
   document.documentElement.lang = language;
   try {
@@ -38,7 +29,7 @@ function applyLanguage(language: string) {
 
 void i18n.use(initReactI18next).init({
   resources: { vi: { translation: vi }, en: { translation: enResources } },
-  lng: readStoredLanguage(),
+  lng: DEFAULT_LANGUAGE,
   fallbackLng: DEFAULT_LANGUAGE,
   supportedLngs: SUPPORTED_LANGUAGES,
   interpolation: { escapeValue: false },

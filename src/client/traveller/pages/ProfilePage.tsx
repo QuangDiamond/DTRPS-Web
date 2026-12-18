@@ -171,7 +171,12 @@ export default function ProfilePage() {
           />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[20px] font-extrabold text-[#13364A]">{user.name}</p>
+          <p
+            data-no-translate="true"
+            className="truncate text-[20px] font-extrabold text-[#13364A]"
+          >
+            {user.name}
+          </p>
           <p className="mb-2 truncate text-[11px] text-[#5D7782]">{user.email}</p>
           <div className="flex flex-wrap gap-1.5">
             {user.roles.map((role) => (

@@ -1,12 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { Icon, LanguageSwitcher } from '@/shared/components';
+import { Icon } from '@/shared/components';
 import { ROUTES } from '@/admin/constants/routes';
 import NotificationBell from '@/shared/components/NotificationBell';
-import { useAuth, useLive, useToast } from '@/admin/hooks';
-
-const ICON_BUTTON_CLASS =
-  'flex h-10 w-10 items-center justify-center rounded-full bg-[#F1F4F8] text-on-surface-variant transition-all hover:bg-[#E4EAF1] hover:text-on-surface';
+import { useAuth, useLive } from '@/admin/hooks';
 
 /** Admin nhận hồ sơ đối tác mới, không phải hồ sơ của mình */
 const ADMIN_CATEGORY_LABELS_VI = { LISTING: 'Đối tác', ADS: 'Thanh toán' };
@@ -14,7 +11,6 @@ const ADMIN_CATEGORY_LABELS_EN = { LISTING: 'Partners', ADS: 'Payments' };
 
 export default function Header() {
   const navigate = useNavigate();
-  const { showToast } = useToast();
   const { admin } = useAuth();
   const live = useLive();
   const { t, i18n } = useTranslation();
@@ -26,8 +22,6 @@ export default function Header() {
       <div className="flex-1" />
 
       <div className="flex items-center gap-4">
-        <LanguageSwitcher />
-
         {live && (
           <NotificationBell
             lang={lang}
@@ -50,15 +44,6 @@ export default function Header() {
             }}
           />
         )}
-
-        <button
-          type="button"
-          onClick={() => showToast(t('header.helpComingSoon'), 'info')}
-          className={ICON_BUTTON_CLASS}
-          title={t('header.help')}
-        >
-          <Icon name="help_outline" className="text-[20px]" />
-        </button>
 
         <div className="h-6 w-px bg-[#E3E8EF]" />
 

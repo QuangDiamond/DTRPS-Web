@@ -153,9 +153,24 @@ interface PrefixRule {
 const PLACE_PREFIX_RULES: PrefixRule[] = [
   { prefix: 'khu du lịch sinh thái', suffixEn: 'Eco-Tourism Area' },
   {
+    prefix: 'khu vui chơi giải trí',
+    suffixEn: 'Amusement Park',
+    duplicateSuffixes: ['park', 'land'],
+  },
+  {
     prefix: 'trung tâm thương mại',
     suffixEn: 'Shopping Mall',
     duplicateSuffixes: ['mall', 'plaza', 'center'],
+  },
+  {
+    prefix: 'trung tâm giải trí',
+    suffixEn: 'Entertainment Center',
+    duplicateSuffixes: ['entertainment center', 'center'],
+  },
+  {
+    prefix: 'khu vui chơi',
+    suffixEn: 'Amusement Park',
+    duplicateSuffixes: ['park', 'land', 'playground'],
   },
   { prefix: 'khu nghỉ dưỡng', suffixEn: 'Resort', duplicateSuffixes: ['resort'] },
   { prefix: 'vườn quốc gia', suffixEn: 'National Park', duplicateSuffixes: ['national park'] },
@@ -242,11 +257,184 @@ const PLACE_PREFIX_RULES: PrefixRule[] = [
 ];
 
 const UPPERCASE_OR_DIGIT_START_RE = /^[\p{Lu}0-9]/u;
-const SENTENCE_PUNCT_RE = /[.?!;]/;
+const SENTENCE_PUNCT_RE = /[.?!;\n]/;
+const PROPER_NAME_BLOCK_PUNCT_RE = /[.?!;,:\n]/;
+const SENTENCE_WORD_RE =
+  /(?:^|\s)(?:là|được|nhưng|rất|không|những|các|giúp|khi|để|bạn|nhiều|đang|đã|sẽ|vừa|cũng|hoặc|nên|cần|với|cho|của|trong|tại|một|người|hôm nay|ngày mai|phù hợp)(?=\s|$)/i;
+
+const VN_PROVINCES_ASCII = new Set([
+  'an giang',
+  'ba ria - vung tau',
+  'ba ria vung tau',
+  'bac giang',
+  'bac kan',
+  'bac lieu',
+  'bac ninh',
+  'ben tre',
+  'binh dinh',
+  'binh duong',
+  'binh phuoc',
+  'binh thuan',
+  'ca mau',
+  'can tho',
+  'cao bang',
+  'da nang',
+  'dak lak',
+  'dak nong',
+  'dien bien',
+  'dong nai',
+  'dong thap',
+  'gia lai',
+  'ha giang',
+  'ha nam',
+  'ha noi',
+  'hanoi',
+  'ha tinh',
+  'hai duong',
+  'hai phong',
+  'hau giang',
+  'ho chi minh',
+  'ho chi minh city',
+  'tp. ho chi minh',
+  'tp ho chi minh',
+  'hoa binh',
+  'hung yen',
+  'khanh hoa',
+  'kien giang',
+  'kon tum',
+  'lai chau',
+  'lam dong',
+  'lang son',
+  'lao cai',
+  'long an',
+  'nam dinh',
+  'nghe an',
+  'ninh binh',
+  'ninh thuan',
+  'phu tho',
+  'phu yen',
+  'quang binh',
+  'quang nam',
+  'quang ngai',
+  'quang ninh',
+  'quang tri',
+  'soc trang',
+  'son la',
+  'tay ninh',
+  'thai binh',
+  'thai nguyen',
+  'thanh hoa',
+  'thua thien hue',
+  'hue',
+  'tien giang',
+  'tra vinh',
+  'tuyen quang',
+  'vinh long',
+  'vinh phuc',
+  'yen bai',
+  'viet nam',
+  'vietnam',
+]);
+
+const ADDRESS_START_RE =
+  /^(?:khu vực trung tâm|trung tâm thành phố|số\s+\d|\d+[\w/-]*\s+(?:đường|phố|ngõ|hẻm|tổ|khu)|đường\s+|phố\s+|phường\s+|quận\s+|huyện\s+|xã\s+|thôn\s+|ấp\s+|tổ\s+)/i;
+
+function formatAddressSegment(raw: string): string {
+  const seg = raw.trim();
+  if (!seg) return '';
+  const lower = seg.toLowerCase();
+  if (lower === 'khu vực trung tâm') return 'Central area';
+  if (lower === 'trung tâm thành phố') return 'City center';
+
+  const exc = FAMOUS_PLACE_EXCEPTIONS[normalizeLookupKey(seg)];
+  if (exc) return exc;
+
+  let m: RegExpMatchArray | null;
+  if ((m = seg.match(/^(\d+[\w/-]*)\s+(?:đường|phố)\s+(.+)$/i))) {
+    const rest = stripVietnameseDiacritics(m[2].trim());
+    return `${m[1]} ${rest} St`;
+  }
+  if ((m = seg.match(/^(?:đường|phố)\s+(.+)$/i))) {
+    const rest = stripVietnameseDiacritics(m[1].trim());
+    return /\b(?:st|street|rd|road|ave)\b$/i.test(rest) ? rest : `${rest} St`;
+  }
+  if ((m = seg.match(/^phường\s+(\d+)$/i))) {
+    return `Ward ${m[1]}`;
+  }
+  if ((m = seg.match(/^phường\s+(.+)$/i))) {
+    return `${stripVietnameseDiacritics(m[1].trim())} Ward`;
+  }
+  if ((m = seg.match(/^quận\s+(\d+)$/i))) {
+    return `District ${m[1]}`;
+  }
+  if ((m = seg.match(/^quận\s+(.+)$/i))) {
+    return `${stripVietnameseDiacritics(m[1].trim())} District`;
+  }
+  if ((m = seg.match(/^huyện\s+(.+)$/i))) {
+    return `${stripVietnameseDiacritics(m[1].trim())} District`;
+  }
+  if ((m = seg.match(/^xã\s+(.+)$/i))) {
+    return `${stripVietnameseDiacritics(m[1].trim())} Commune`;
+  }
+  if ((m = seg.match(/^thôn\s+(\d+)$/i))) {
+    return `Hamlet ${m[1]}`;
+  }
+  if ((m = seg.match(/^(?:thành phố|tp\.?)\s+(.+)$/i))) {
+    const cityRaw = m[1].trim();
+    return (
+      FAMOUS_PLACE_EXCEPTIONS[normalizeLookupKey(cityRaw)] ?? stripVietnameseDiacritics(cityRaw)
+    );
+  }
+  if ((m = seg.match(/^tỉnh\s+(.+)$/i))) {
+    const provRaw = m[1].trim();
+    return (
+      FAMOUS_PLACE_EXCEPTIONS[normalizeLookupKey(provRaw)] ?? stripVietnameseDiacritics(provRaw)
+    );
+  }
+  return stripVietnameseDiacritics(seg);
+}
+
+/**
+ * Nhận diện và chuẩn hóa địa chỉ Việt Nam dạng phân tách bằng dấu phẩy (VD: "575 Đường Điện Biên Phủ, Đà Nẵng",
+ * "Cá Koi, Thôn 9, Thạch Thất, Hà Nội", "Khu vực trung tâm, Quảng Ninh").
+ */
+export function translateAddressViToEn(input: string): string | null {
+  const normalized = input.replace(/\s+/g, ' ').trim();
+  if (!normalized || !normalized.includes(',') || normalized.length > 140) return null;
+  if (SENTENCE_PUNCT_RE.test(normalized)) return null;
+
+  const parts = normalized
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length < 2) return null;
+
+  const lastAscii = stripVietnameseDiacritics(parts[parts.length - 1])
+    .toLowerCase()
+    .replace(/^(?:tinh|thanh pho|tp\.?)\s+/, '');
+  const looksLikeAddress = VN_PROVINCES_ASCII.has(lastAscii) || ADDRESS_START_RE.test(normalized);
+  if (!looksLikeAddress) return null;
+
+  return parts.map(formatAddressSegment).join(', ');
+}
+
+function isLikelyShortProperName(core: string): boolean {
+  if (!core || core.length > 70 || PROPER_NAME_BLOCK_PUNCT_RE.test(core)) return false;
+  const words = core.split(/\s+/).filter((w) => /[A-Za-zÀ-ỹ0-9]/.test(w));
+  if (words.length === 0 || words.length > 9) return false;
+  if (SENTENCE_WORD_RE.test(core)) return false;
+  if (words.length >= 2) {
+    // Tên riêng tiếng Việt luôn viết hoa các từ chính (VD: "Đồng Tiến Bakery - 161 Hải Phòng");
+    // cụm mô tả thường chỉ viết hoa chữ đầu (VD: "Miễn phí tham quan") → trả false để API dịch sang tiếng Anh.
+    const capCount = words.filter((w) => UPPERCASE_OR_DIGIT_START_RE.test(w)).length;
+    if (capCount / words.length < 0.6) return false;
+  }
+  return true;
+}
 
 function applyPrefixInversion(core: string): string | null {
   // Không đảo các câu văn dài hoặc có dấu chấm câu
-  if (core.length > 90 || SENTENCE_PUNCT_RE.test(core)) return null;
+  if (core.length > 90 || PROPER_NAME_BLOCK_PUNCT_RE.test(core)) return null;
 
   const lower = core.toLowerCase();
   for (const rule of PLACE_PREFIX_RULES) {
@@ -274,14 +462,18 @@ function applyPrefixInversion(core: string): string | null {
 }
 
 /**
- * Chuẩn hóa tên địa điểm tiếng Việt sang tiếng Anh theo 3 lớp ưu tiên:
- * 1. Từ điển ngoại lệ địa danh nổi tiếng (Văn Miếu - Quốc Tử Giám → Temple of Literature)
- * 2. Quy tắc đảo tiền tố địa danh (Vịnh Hạ Long → Ha Long Bay, Chùa Hương → Huong Pagoda)
- * 3. Fallback bỏ dấu tiếng Việt giữ nguyên tên riêng (Bún Chả Hương Liên → Bun Cha Huong Lien)
+ * Thử chuẩn hóa địa chỉ / tên địa điểm / tên riêng ngắn tiếng Việt sang tiếng Anh:
+ * Trả về `null` nếu đây là câu văn, mô tả, nhận xét để chuyển sang API dịch tự động.
  */
-export function translatePlaceNameViToEn(input: string): string {
+export function tryTranslatePlaceNameViToEn(input: string): string | null {
   const normalized = input.replace(/\s+/g, ' ').trim();
-  if (!normalized) return input;
+  if (!normalized) return null;
+
+  // Địa chỉ phân tách dấu phẩy kết thúc bằng tỉnh/thành hoặc bắt đầu bằng đơn vị hành chính
+  if (normalized.includes(',')) {
+    const addr = translateAddressViToEn(normalized);
+    if (addr) return addr;
+  }
 
   // Tách hậu tố trong ngoặc đơn nếu có, VD: "Chùa Hương (Hà Nội)" → "Huong Pagoda (Ha Noi)"
   let core = normalized;
@@ -306,6 +498,16 @@ export function translatePlaceNameViToEn(input: string): string {
   const inverted = applyPrefixInversion(core);
   if (inverted) return `${inverted}${parenSuffix}`;
 
-  // Lớp 3: Fallback bỏ dấu tiếng Việt chuẩn
-  return stripVietnameseDiacritics(input);
+  // Lớp 3: Chỉ fallback bỏ dấu khi là tên riêng ngắn; câu văn / mô tả trả null để dịch ngữ nghĩa
+  if (isLikelyShortProperName(core)) {
+    return stripVietnameseDiacritics(input);
+  }
+  return null;
+}
+
+/**
+ * Chuẩn hóa tên địa điểm tiếng Việt sang tiếng Anh (dùng khi caller chắc chắn đây là tên địa điểm).
+ */
+export function translatePlaceNameViToEn(input: string): string {
+  return tryTranslatePlaceNameViToEn(input) ?? stripVietnameseDiacritics(input);
 }

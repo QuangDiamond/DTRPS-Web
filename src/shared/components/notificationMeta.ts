@@ -59,6 +59,14 @@ const TONES: { match: RegExp; tone: NotificationTone }[] = [
     tone: { icon: 'warning', badge: 'bg-rose-50 text-rose-600', accent: 'bg-rose-500' },
   },
   {
+    match: /^AD_SUBMITTED$/,
+    tone: { icon: 'campaign', badge: 'bg-amber-50 text-amber-600', accent: 'bg-amber-500' },
+  },
+  {
+    match: /^AD_REJECTED$/,
+    tone: { icon: 'cancel', badge: 'bg-rose-50 text-rose-600', accent: 'bg-rose-500' },
+  },
+  {
     match: /^AD_SUBSCRIPTION_(EXPIRING|EXPIRED)$/,
     tone: { icon: 'schedule', badge: 'bg-amber-50 text-amber-600', accent: 'bg-amber-500' },
   },

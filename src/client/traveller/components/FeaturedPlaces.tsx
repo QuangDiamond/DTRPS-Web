@@ -1,7 +1,8 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { Icon } from '@/shared/components';
 import { adApi, type FeaturedPlace } from '@/client/api/adApi';
+import { useClientLiveRefresh } from '@/client/live/clientLiveContext';
 import { placePath } from '@/client/routePaths';
 
 /** Thời gian tự chuyển slide đối tác (ms) — khớp luôn với thanh tiến độ ở mép dưới ảnh */
@@ -73,18 +74,25 @@ export default function FeaturedPlaces({ children, fallbackRight }: FeaturedHero
   // Quay lại từ trang chi tiết (nút quay lại → /#featured, hoặc nút Back của trình duyệt)
   const returning = useRef(location.hash === BACK_TO.slice(1) || navigationType === 'POP');
 
+  const loadFeatured = useCallback(async () => {
+    try {
+      const items = await adApi.featured(8);
+      setPlaces(items);
+    } catch {
+      // ignore transient error
+    }
+  }, []);
+
   useEffect(() => {
     // Vào trang chủ theo đường khác (menu, logo…): bỏ dấu cũ để lần F5 sau không tự cuộn xuống
     if (!returning.current) takeOpened();
-    let active = true;
-    adApi
-      .featured(8)
-      .then((items) => active && setPlaces(items))
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, []);
+    void loadFeatured();
+  }, [loadFeatured]);
+
+  useClientLiveRefresh(
+    ['AD_FEATURED_CHANGED', 'AD_APPROVED', 'AD_SUSPENDED', 'AD_RESTORED'],
+    () => void loadFeatured(),
+  );
 
   // Vừa quay lại: hiện đúng slide đã mở và cuộn tới khu này (sau khi tải xong danh sách)
   useEffect(() => {

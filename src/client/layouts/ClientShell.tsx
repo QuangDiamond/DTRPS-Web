@@ -8,6 +8,7 @@ import { useClientI18n } from '@/client/i18n/clientI18nContext';
 import {
   getCachedAutoTranslation,
   hasVietnameseChars,
+  normalizeAutoKey,
   queueAutoTranslation,
   subscribeAutoTranslations,
 } from '@/client/i18n/autoTranslate';
@@ -156,7 +157,7 @@ export default function ClientShell() {
   // Trang bản đồ trực tiếp: bản đồ + sidebar chiếm trọn phần thân dưới header, không cuộn trang
   const fullBleed = matchPath(CLIENT_ROUTES.ITINERARY_LIVE, pathname) !== null;
   const navigate = useNavigate();
-  const { lang, toggleLang, t } = useClientI18n();
+  const { lang, setLang, t } = useClientI18n();
   const mainRef = useRef<HTMLElement>(null);
   const originalsRef = useRef(new WeakMap<Text, string>());
   const placeholderOriginalsRef = useRef(new WeakMap<Element, string>());
@@ -223,7 +224,7 @@ export default function ClientShell() {
     const resolveText = (source: string): string => {
       const staticHit = translateClientViToEn(source);
       if (staticHit !== source) return staticHit;
-      const key = source.replace(/\s+/g, ' ').trim();
+      const key = normalizeAutoKey(source);
       if (!hasVietnameseChars(key)) return source;
       const cached = getCachedAutoTranslation(key);
       if (cached !== undefined) return cached;
@@ -236,8 +237,13 @@ export default function ClientShell() {
       let current = walker.nextNode();
       while (current) {
         const textNode = current as Text;
-        const parentTag = textNode.parentElement?.tagName;
-        if (parentTag !== 'SCRIPT' && parentTag !== 'STYLE') {
+        const parentEl = textNode.parentElement;
+        const parentTag = parentEl?.tagName;
+        if (
+          parentTag !== 'SCRIPT' &&
+          parentTag !== 'STYLE' &&
+          !parentEl?.closest('[data-no-translate]')
+        ) {
           const raw = textNode.nodeValue ?? '';
           if (lang === 'en') {
             const source = originals.get(textNode) ?? raw;
@@ -378,15 +384,10 @@ export default function ClientShell() {
           </nav>
           <div className="flex items-center gap-2">
             {!partnerMode && (
-              <button
-                type="button"
-                onClick={() => {
-                  const next = lang === 'vi' ? 'en' : 'vi';
-                  toggleLang();
-                  setNotice(next === 'en' ? 'Switched to English.' : 'Đã chuyển sang Tiếng Việt.');
-                }}
+              <div
+                role="group"
                 aria-label={lang === 'vi' ? 'Switch to English' : 'Chuyển sang Tiếng Việt'}
-                className="relative flex h-8 w-[68px] items-center rounded-full border border-white/25 bg-white/14 p-0.5 text-[11px] font-extrabold transition-colors hover:bg-white/22 active:scale-95"
+                className="relative flex h-8 w-[68px] items-center rounded-full border border-white/25 bg-white/14 p-0.5 text-[11px] font-extrabold"
               >
                 <span
                   aria-hidden
@@ -394,21 +395,35 @@ export default function ClientShell() {
                     lang === 'en' ? 'translate-x-[32px]' : 'translate-x-0'
                   }`}
                 />
-                <span
-                  className={`relative z-10 flex-1 text-center transition-colors duration-200 ${
-                    lang === 'vi' ? 'text-[#0E7490]' : 'text-white/85'
+                <button
+                  type="button"
+                  aria-pressed={lang === 'vi'}
+                  onClick={() => {
+                    if (lang === 'vi') return;
+                    setLang('vi');
+                    setNotice('Đã chuyển sang Tiếng Việt.');
+                  }}
+                  className={`relative z-10 flex h-full flex-1 items-center justify-center transition-colors duration-200 ${
+                    lang === 'vi' ? 'text-[#0E7490]' : 'text-white/85 hover:text-white'
                   }`}
                 >
                   VI
-                </span>
-                <span
-                  className={`relative z-10 flex-1 text-center transition-colors duration-200 ${
-                    lang === 'en' ? 'text-[#0E7490]' : 'text-white/85'
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={lang === 'en'}
+                  onClick={() => {
+                    if (lang === 'en') return;
+                    setLang('en');
+                    setNotice('Switched to English.');
+                  }}
+                  className={`relative z-10 flex h-full flex-1 items-center justify-center transition-colors duration-200 ${
+                    lang === 'en' ? 'text-[#0E7490]' : 'text-white/85 hover:text-white'
                   }`}
                 >
                   EN
-                </span>
-              </button>
+                </button>
+              </div>
             )}
             {live ? (
               <NotificationBell

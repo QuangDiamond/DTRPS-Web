@@ -119,6 +119,8 @@ export const ENDPOINTS = {
       `/admin/ad-subscriptions/${subscriptionId}/cancel`,
     advertisements: '/admin/advertisements',
     advertisementStatus: (adId: number) => `/admin/advertisements/${adId}/status`,
+    approveAdvertisement: (adId: number) => `/admin/advertisements/${adId}/approve`,
+    rejectAdvertisement: (adId: number) => `/admin/advertisements/${adId}/reject`,
   },
   uploads: { image: '/uploads/images' },
   // Cài đặt hệ thống, nhật ký hoạt động, tình trạng dịch vụ ngoài

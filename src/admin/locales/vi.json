@@ -3746,15 +3746,25 @@
     "advertisements": {
       "search": "Tên địa điểm hoặc đối tác…",
       "items": "quảng cáo",
+      "banner": "Banner",
+      "customBanner": "Banner riêng",
+      "placeCover": "Ảnh địa điểm",
       "place": "Địa điểm",
       "status": {
+        "PENDING": "Chờ duyệt",
         "PUBLISHED": "Đang hiện",
+        "REJECTED": "Bị từ chối",
         "SUSPENDED": "Đã gỡ",
         "EXPIRED": "Đã kết thúc"
       },
+      "approve": "Duyệt",
+      "reject": "Từ chối",
       "suspend": "Gỡ",
       "restore": "Bật lại",
+      "approved": "Đã duyệt banner và bật quảng cáo",
+      "rejected": "Đã từ chối banner và báo cho đối tác",
       "changed": "Đã cập nhật và báo cho đối tác",
+      "rejectHint": "Đối tác sẽ nhận thông báo kèm lý do từ chối này.",
       "reasonHint": "Đối tác nhận thông báo kèm lý do này."
     },
     "packages": {
@@ -4042,6 +4052,8 @@
         "AD_PAYMENT_MANUAL_ACTIVATED": "Kích hoạt thủ công",
         "AD_PAYMENT_ISSUE_REJECTED": "Từ chối phiếu sự cố",
         "AD_SUBSCRIPTION_CANCELLED": "Huỷ gói quảng cáo",
+        "AD_APPROVED": "Duyệt banner quảng cáo",
+        "AD_REJECTED": "Từ chối banner quảng cáo",
         "AD_SUSPENDED": "Tạm dừng quảng cáo",
         "AD_RESTORED": "Chạy lại quảng cáo",
         "SETTINGS_UPDATED": "Đổi cài đặt hệ thống",

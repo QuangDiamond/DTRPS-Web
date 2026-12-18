@@ -3819,15 +3819,25 @@
     "advertisements": {
       "search": "Place or partner name…",
       "items": "ads",
+      "banner": "Banner",
+      "customBanner": "Custom banner",
+      "placeCover": "Place cover",
       "place": "Place",
       "status": {
+        "PENDING": "Pending review",
         "PUBLISHED": "Live",
+        "REJECTED": "Rejected",
         "SUSPENDED": "Removed",
         "EXPIRED": "Ended"
       },
+      "approve": "Approve",
+      "reject": "Reject",
       "suspend": "Remove",
       "restore": "Restore",
+      "approved": "Banner approved and ad is now live",
+      "rejected": "Banner rejected and partner notified",
       "changed": "Updated and partner notified",
+      "rejectHint": "The partner will be notified with this rejection reason.",
       "reasonHint": "The partner is told this reason."
     },
     "packages": {
@@ -4115,6 +4125,8 @@
         "AD_PAYMENT_MANUAL_ACTIVATED": "Manually activated subscription",
         "AD_PAYMENT_ISSUE_REJECTED": "Rejected payment issue",
         "AD_SUBSCRIPTION_CANCELLED": "Cancelled ad subscription",
+        "AD_APPROVED": "Approved ad banner",
+        "AD_REJECTED": "Rejected ad banner",
         "AD_SUSPENDED": "Suspended ad",
         "AD_RESTORED": "Restored ad",
         "SETTINGS_UPDATED": "Updated system settings",

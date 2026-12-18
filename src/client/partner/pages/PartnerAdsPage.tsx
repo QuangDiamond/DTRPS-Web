@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Icon } from '@/shared/components';
+import { Icon, PhotoLightbox, type LightboxPhoto } from '@/shared/components';
 import {
   adApi,
   type AdPackage,
   type AdPartnerState,
   type AdPayment,
   type AdPaymentStatus,
+  type AdSlotInput,
+  type AdSlotPlace,
   type AdSlots,
 } from '@/client/api/adApi';
 import { errorMessage } from '@/client/api/http';
+import { ACCEPTED_IMAGE_TYPES, MAX_IMAGE_BYTES, uploadApi } from '@/client/api/uploadApi';
 import { useClientLiveRefresh } from '@/client/live/clientLiveContext';
 import AdPaymentActions from '@/client/partner/components/AdPaymentActions';
 import { formatDate } from '@/client/partner/profileStatus';
@@ -87,42 +90,137 @@ function PackageCard({
   );
 }
 
+function slotStatusBadge(place: AdSlotPlace) {
+  if (place.adStatus === 'PENDING' && place.selected) {
+    return <StatusBadge tone="pending">Chờ Admin duyệt banner</StatusBadge>;
+  }
+  if (place.adStatus === 'PUBLISHED' && place.selected) {
+    return <StatusBadge tone="approved">Đang chạy</StatusBadge>;
+  }
+  if (place.adStatus === 'REJECTED' && !place.selected) {
+    return <StatusBadge tone="rejected">Banner bị từ chối</StatusBadge>;
+  }
+  return null;
+}
+
 function SlotPicker({ slots, onSaved }: { slots: AdSlots; onSaved: (next: AdSlots) => void }) {
-  const initial = useMemo(
-    () => slots.places.filter((place) => place.selected).map((place) => place.listingId),
+  const initial = useMemo<AdSlotInput[]>(
+    () =>
+      slots.places
+        .filter((place) => place.selected)
+        .map((place) => ({ listingId: place.listingId, bannerUrl: place.bannerUrl ?? null })),
     [slots],
   );
-  const [selected, setSelected] = useState<number[]>(initial);
+  const [selected, setSelected] = useState<number[]>(() => initial.map((item) => item.listingId));
+  const [customMode, setCustomMode] = useState<Record<number, boolean>>(() =>
+    Object.fromEntries(initial.map((item) => [item.listingId, Boolean(item.bannerUrl)])),
+  );
+  const [customUrls, setCustomUrls] = useState<Record<number, string | null>>(() =>
+    Object.fromEntries(initial.map((item) => [item.listingId, item.bannerUrl])),
+  );
+  const [uploadingId, setUploadingId] = useState<number | null>(null);
+  const [uploadErrors, setUploadErrors] = useState<Record<number, string>>({});
+  const [lightbox, setLightbox] = useState<{ photos: LightboxPhoto[]; index: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [confirmDropSuspended, setConfirmDropSuspended] = useState(false);
 
-  useEffect(() => setSelected(initial), [initial]);
+  useEffect(() => {
+    setSelected(initial.map((item) => item.listingId));
+    setCustomMode(
+      Object.fromEntries(initial.map((item) => [item.listingId, Boolean(item.bannerUrl)])),
+    );
+    setCustomUrls(Object.fromEntries(initial.map((item) => [item.listingId, item.bannerUrl])));
+  }, [initial]);
 
   const full = selected.length >= slots.maxPlaces;
+  const currentItems: AdSlotInput[] = useMemo(
+    () =>
+      selected.map((id) => ({
+        listingId: id,
+        bannerUrl: customMode[id] ? (customUrls[id] ?? null) : null,
+      })),
+    [selected, customMode, customUrls],
+  );
+  const missingCustomBanner = currentItems.some(
+    (item) => customMode[item.listingId] && !item.bannerUrl,
+  );
   const changed =
-    selected.length !== initial.length || selected.some((id) => !initial.includes(id));
+    currentItems.length !== initial.length ||
+    currentItems.some((item) => {
+      const prev = initial.find((entry) => entry.listingId === item.listingId);
+      return !prev || (prev.bannerUrl ?? null) !== item.bannerUrl;
+    });
   const hasSuspended = slots.places.some((place) => place.suspended);
   const droppingSuspended = slots.places.filter(
     (place) => place.selected && place.suspended && !selected.includes(place.listingId),
   );
 
   const toggle = (listingId: number) => {
-    setSaved(false);
-    setSelected((current) =>
-      current.includes(listingId)
-        ? current.filter((id) => id !== listingId)
-        : [...current, listingId],
-    );
+    setSavedNotice(null);
+    setSelected((current) => {
+      if (current.includes(listingId)) {
+        return current.filter((id) => id !== listingId);
+      }
+      setCustomMode((prev) => ({ ...prev, [listingId]: false }));
+      setCustomUrls((prev) => ({ ...prev, [listingId]: null }));
+      return [...current, listingId];
+    });
+  };
+
+  const handleBannerUpload = async (listingId: number, file: File | undefined) => {
+    if (!file) return;
+    if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
+      setUploadErrors((prev) => ({
+        ...prev,
+        [listingId]: 'Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP.',
+      }));
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setUploadErrors((prev) => ({
+        ...prev,
+        [listingId]: 'Ảnh tối đa 5MB.',
+      }));
+      return;
+    }
+    setUploadErrors((prev) => {
+      const next = { ...prev };
+      delete next[listingId];
+      return next;
+    });
+    setUploadingId(listingId);
+    setSavedNotice(null);
+    try {
+      const url = await uploadApi.image(file);
+      setCustomMode((prev) => ({ ...prev, [listingId]: true }));
+      setCustomUrls((prev) => ({ ...prev, [listingId]: url }));
+    } catch (failure) {
+      setUploadErrors((prev) => ({ ...prev, [listingId]: errorMessage(failure) }));
+    } finally {
+      setUploadingId(null);
+    }
   };
 
   const save = async () => {
+    if (missingCustomBanner) {
+      setError('Vui lòng tải ảnh banner riêng hoặc chuyển về dùng ảnh đại diện địa điểm.');
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
-      onSaved(await adApi.saveSlots(selected));
-      setSaved(true);
+      const next = await adApi.saveSlots(currentItems);
+      onSaved(next);
+      const hasPendingBanner = next.places.some(
+        (place) => place.selected && place.adStatus === 'PENDING',
+      );
+      setSavedNotice(
+        hasPendingBanner
+          ? 'Đã lưu địa điểm quảng cáo. Banner tải riêng đã được gửi tới quản trị viên để kiểm duyệt.'
+          : 'Đã lưu địa điểm quảng cáo.',
+      );
     } catch (failure) {
       setError(errorMessage(failure));
     } finally {
@@ -139,7 +237,8 @@ function SlotPicker({ slots, onSaved }: { slots: AdSlots; onSaved: (next: AdSlot
         </StatusBadge>
       </div>
       <p className="mt-1 text-[12px] text-client-muted">
-        Bạn có thể đổi địa điểm bất cứ lúc nào trong thời hạn gói.
+        Bạn có thể dùng lại ảnh đại diện địa điểm để chạy ngay, hoặc tải banner riêng (cần quản trị
+        viên duyệt trước khi hiển thị).
       </p>
 
       {hasSuspended && (
@@ -158,52 +257,223 @@ function SlotPicker({ slots, onSaved }: { slots: AdSlots; onSaved: (next: AdSlot
           {slots.places.map((place) => {
             const checked = selected.includes(place.listingId);
             const locked = !checked && (!place.eligible || full);
+            const isCustom = Boolean(customMode[place.listingId]);
+            const customUrl = customUrls[place.listingId] ?? null;
+            const isUploading = uploadingId === place.listingId;
+            const uploadErr = uploadErrors[place.listingId];
             return (
-              <label
+              <div
                 key={place.listingId}
-                className={`flex items-center gap-3 rounded-2xl border p-3 transition-colors ${
+                className={`flex flex-col gap-3 rounded-2xl border p-3 transition-colors ${
                   checked ? 'border-client-primary bg-[#E6F5F7]' : 'border-client-line bg-white'
-                } ${locked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+                } ${locked ? 'opacity-60' : ''}`}
               >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  disabled={locked}
-                  onChange={() => toggle(place.listingId)}
-                  className="h-5 w-5 shrink-0 accent-[#0E7490]"
-                />
-                {place.coverUrl ? (
-                  <img
-                    src={place.coverUrl}
-                    alt=""
-                    className="h-14 w-14 shrink-0 rounded-xl object-cover"
+                <label
+                  className={`flex items-start gap-3 ${
+                    locked ? 'cursor-not-allowed' : 'cursor-pointer'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={locked}
+                    onChange={() => toggle(place.listingId)}
+                    className="mt-1 h-5 w-5 shrink-0 accent-[#0E7490]"
                   />
-                ) : (
-                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-client-field text-client-muted">
-                    <Icon name="image" className="text-[22px]" />
+                  {place.coverUrl ? (
+                    <img
+                      src={place.coverUrl}
+                      alt=""
+                      className="h-14 w-14 shrink-0 rounded-xl object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-client-field text-client-muted">
+                      <Icon name="image" className="text-[22px]" />
+                    </span>
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="truncate text-[14px] font-bold text-client-ink">
+                        {place.name}
+                      </span>
+                      {slotStatusBadge(place)}
+                    </span>
+                    <span className="block truncate text-[12px] text-client-muted">
+                      {place.province ?? place.address}
+                    </span>
+                    {place.ineligibleReason && !place.selected && !place.suspended && (
+                      <span className="mt-1 block text-[11px] font-semibold text-[#976207]">
+                        {place.ineligibleReason}
+                      </span>
+                    )}
+                    {place.adStatus === 'REJECTED' && !place.selected && place.rejectReason && (
+                      <span className="mt-1 block text-[11px] leading-[16px] font-semibold text-[#AD3232]">
+                        Lý do từ chối banner: {place.rejectReason}. Bạn có thể chọn lại với ảnh
+                        banner khác hoặc dùng ảnh đại diện để chạy ngay.
+                      </span>
+                    )}
+                    {place.suspended && (
+                      <span className="mt-1 block text-[11px] font-semibold text-[#AD3232]">
+                        {place.selected
+                          ? `Quảng cáo bị quản trị viên gỡ: ${place.suspendReason}. Đang giữ 1 lượt — bạn có thể bỏ chọn để đổi sang địa điểm khác (không thể chọn lại trong gói hiện tại).`
+                          : `Quảng cáo đã bị quản trị viên gỡ: ${place.suspendReason}. Không thể chọn lại trong gói hiện tại.`}
+                      </span>
+                    )}
                   </span>
+                </label>
+
+                {checked && !place.suspended && (
+                  <div className="rounded-xl border border-client-line bg-white p-3">
+                    <p className="text-[12px] font-bold text-client-ink">Ảnh hiển thị quảng cáo</p>
+                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSavedNotice(null);
+                          setCustomMode((prev) => ({ ...prev, [place.listingId]: false }));
+                          setCustomUrls((prev) => ({ ...prev, [place.listingId]: null }));
+                        }}
+                        className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-[12px] font-semibold transition-colors ${
+                          !isCustom
+                            ? 'border-client-primary bg-[#E6F5F7] text-client-primary'
+                            : 'border-client-line bg-white text-client-ink hover:bg-client-field/40'
+                        }`}
+                      >
+                        <Icon
+                          name={!isCustom ? 'radio_button_checked' : 'radio_button_unchecked'}
+                          className="text-[16px]"
+                        />
+                        <span>Ảnh đại diện (chạy ngay)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSavedNotice(null);
+                          setCustomMode((prev) => ({ ...prev, [place.listingId]: true }));
+                        }}
+                        className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-[12px] font-semibold transition-colors ${
+                          isCustom
+                            ? 'border-client-primary bg-[#E6F5F7] text-client-primary'
+                            : 'border-client-line bg-white text-client-ink hover:bg-client-field/40'
+                        }`}
+                      >
+                        <Icon
+                          name={isCustom ? 'radio_button_checked' : 'radio_button_unchecked'}
+                          className="text-[16px]"
+                        />
+                        <span>Tải banner riêng (cần duyệt)</span>
+                      </button>
+                    </div>
+
+                    {!isCustom ? (
+                      <p className="mt-2 text-[11px] leading-[16px] text-client-muted">
+                        Ảnh đại diện của địa điểm đã được kiểm duyệt sẵn, quảng cáo sẽ hiển thị ngay
+                        sau khi lưu.
+                      </p>
+                    ) : (
+                      <div className="mt-2.5 space-y-2.5">
+                        <div className="flex items-start gap-2 rounded-xl border border-[#F2D9A8] bg-[#FFF8EB] p-2.5 text-[11px] leading-[16px] text-[#7A5410]">
+                          <Icon name="info" className="mt-0.5 shrink-0 text-[16px]" />
+                          <span>
+                            Ảnh banner tải riêng cần quản trị viên kiểm duyệt trước khi hiển thị ở
+                            trang chủ du khách. Trong thời gian chờ duyệt, quảng cáo vẫn tính vào
+                            lượt của gói.
+                          </span>
+                        </div>
+
+                        {customUrl ? (
+                          <div className="space-y-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setLightbox({
+                                  photos: [
+                                    { url: customUrl, primary: true },
+                                    ...(place.coverUrl ? [{ url: place.coverUrl }] : []),
+                                  ],
+                                  index: 0,
+                                })
+                              }
+                              className="group relative block w-full overflow-hidden rounded-xl border border-client-line"
+                            >
+                              <img
+                                src={customUrl}
+                                alt={`Banner ${place.name}`}
+                                className="aspect-[16/9] w-full object-cover transition-transform group-hover:scale-[1.02]"
+                              />
+                              <span className="absolute right-2 bottom-2 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-semibold text-white">
+                                Nhấn để phóng to
+                              </span>
+                            </button>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-client-line bg-white px-3 py-1.5 text-[12px] font-semibold text-client-ink hover:bg-client-field/40">
+                                <Icon name="upload" className="text-[16px]" />
+                                {isUploading ? 'Đang tải…' : 'Đổi ảnh banner'}
+                                <input
+                                  type="file"
+                                  accept={ACCEPTED_IMAGE_TYPES.join(',')}
+                                  disabled={isUploading}
+                                  className="hidden"
+                                  onChange={(event) => {
+                                    void handleBannerUpload(
+                                      place.listingId,
+                                      event.target.files?.[0],
+                                    );
+                                    event.target.value = '';
+                                  }}
+                                />
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSavedNotice(null);
+                                  setCustomMode((prev) => ({ ...prev, [place.listingId]: false }));
+                                  setCustomUrls((prev) => ({ ...prev, [place.listingId]: null }));
+                                }}
+                                className="rounded-xl px-2.5 py-1.5 text-[12px] font-semibold text-client-muted hover:bg-client-field/40 hover:text-client-ink"
+                              >
+                                Về ảnh đại diện
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div>
+                            <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-client-primary/50 bg-[#F4FAFB] px-4 py-4 text-center transition-colors hover:bg-[#E6F5F7]">
+                              <Icon
+                                name="add_photo_alternate"
+                                className="text-[24px] text-client-primary"
+                              />
+                              <span className="text-[12px] font-bold text-client-primary">
+                                {isUploading ? 'Đang tải ảnh lên…' : 'Chọn ảnh banner riêng (16:9)'}
+                              </span>
+                              <span className="text-[11px] text-client-muted">
+                                JPG, PNG hoặc WebP · tối đa 5MB
+                              </span>
+                              <input
+                                type="file"
+                                accept={ACCEPTED_IMAGE_TYPES.join(',')}
+                                disabled={isUploading}
+                                className="hidden"
+                                onChange={(event) => {
+                                  void handleBannerUpload(place.listingId, event.target.files?.[0]);
+                                  event.target.value = '';
+                                }}
+                              />
+                            </label>
+                            <p className="mt-1.5 text-[11px] font-semibold text-[#976207]">
+                              Vui lòng tải ảnh banner hoặc chuyển về ảnh đại diện địa điểm.
+                            </p>
+                          </div>
+                        )}
+
+                        {uploadErr && (
+                          <p className="text-[11px] font-semibold text-[#AD3232]">{uploadErr}</p>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 )}
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14px] font-bold text-client-ink">
-                    {place.name}
-                  </span>
-                  <span className="block truncate text-[12px] text-client-muted">
-                    {place.province ?? place.address}
-                  </span>
-                  {place.ineligibleReason && !place.selected && !place.suspended && (
-                    <span className="mt-1 block text-[11px] font-semibold text-[#976207]">
-                      {place.ineligibleReason}
-                    </span>
-                  )}
-                  {place.suspended && (
-                    <span className="mt-1 block text-[11px] font-semibold text-[#AD3232]">
-                      {place.selected
-                        ? `Quảng cáo bị quản trị viên gỡ: ${place.suspendReason}. Đang giữ 1 lượt — bạn có thể bỏ chọn để đổi sang địa điểm khác (không thể chọn lại trong gói hiện tại).`
-                        : `Quảng cáo đã bị quản trị viên gỡ: ${place.suspendReason}. Không thể chọn lại trong gói hiện tại.`}
-                    </span>
-                  )}
-                </span>
-              </label>
+              </div>
             );
           })}
         </div>
@@ -214,16 +484,14 @@ function SlotPicker({ slots, onSaved }: { slots: AdSlots; onSaved: (next: AdSlot
           <FormAlert message={error} />
         </div>
       )}
-      {saved && !changed && (
-        <p className="mt-3 text-[12px] font-semibold text-client-primary">
-          Đã lưu địa điểm quảng cáo.
-        </p>
+      {savedNotice && !changed && (
+        <p className="mt-3 text-[12px] font-semibold text-client-primary">{savedNotice}</p>
       )}
       <PrimaryButton
         className="mt-4 md:w-56"
         arrow={false}
         loading={saving}
-        disabled={!changed}
+        disabled={!changed || missingCustomBanner || uploadingId !== null}
         onClick={() => {
           if (droppingSuspended.length > 0) {
             setConfirmDropSuspended(true);
@@ -247,6 +515,16 @@ function SlotPicker({ slots, onSaved }: { slots: AdSlots; onSaved: (next: AdSlot
             void save();
           }}
           onClose={() => setConfirmDropSuspended(false)}
+        />
+      )}
+
+      {lightbox && (
+        <PhotoLightbox
+          photos={lightbox.photos}
+          index={lightbox.index}
+          coverLabel="Banner riêng"
+          onChange={(index) => setLightbox((prev) => (prev ? { ...prev, index } : null))}
+          onClose={() => setLightbox(null)}
         />
       )}
     </Card>

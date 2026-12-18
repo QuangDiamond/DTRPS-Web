@@ -52,6 +52,8 @@ export interface AdPaymentStats {
   needsReview: number;
   /** Phiếu sự cố đang chờ xử lý */
   openIssues: number;
+  /** Banner quảng cáo riêng đang chờ duyệt */
+  pendingAds: number;
 }
 
 export type PaymentIssueStatus = 'OPEN' | 'RESOLVED' | 'REJECTED';
@@ -107,7 +109,7 @@ export interface ManualActivation {
   activatedAt: string | null;
 }
 
-export type AdvertisementStatus = 'PUBLISHED' | 'SUSPENDED' | 'EXPIRED';
+export type AdvertisementStatus = 'PENDING' | 'PUBLISHED' | 'REJECTED' | 'SUSPENDED' | 'EXPIRED';
 
 export interface AdminAdvertisement {
   id: number;
@@ -120,6 +122,8 @@ export interface AdminAdvertisement {
   suspendReason: string | null;
   startAt: string;
   endAt: string;
+  bannerUrl: string | null;
+  coverUrl: string | null;
 }
 
 export interface AdListQuery {

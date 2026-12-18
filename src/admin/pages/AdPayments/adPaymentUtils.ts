@@ -35,7 +35,13 @@ export const PAYMENT_STATUSES: AdPaymentStatus[] = [
 ];
 export const ISSUE_STATUSES: PaymentIssueStatus[] = ['OPEN', 'RESOLVED', 'REJECTED'];
 export const SUBSCRIPTION_STATUSES: AdSubscriptionStatus[] = ['ACTIVE', 'EXPIRED', 'CANCELLED'];
-export const ADVERTISEMENT_STATUSES: AdvertisementStatus[] = ['PUBLISHED', 'SUSPENDED', 'EXPIRED'];
+export const ADVERTISEMENT_STATUSES: AdvertisementStatus[] = [
+  'PENDING',
+  'PUBLISHED',
+  'REJECTED',
+  'SUSPENDED',
+  'EXPIRED',
+];
 
 const GOOD = 'bg-secondary-container text-on-secondary-container';
 const WAITING = 'bg-tertiary-fixed text-on-tertiary-fixed';
@@ -60,7 +66,9 @@ export const SUBSCRIPTION_STATUS_CLASS: Record<AdSubscriptionStatus, string> = {
   CANCELLED: BAD,
 };
 export const ADVERTISEMENT_STATUS_CLASS: Record<AdvertisementStatus, string> = {
+  PENDING: WAITING,
   PUBLISHED: GOOD,
+  REJECTED: BAD,
   SUSPENDED: BAD,
   EXPIRED: MUTED,
 };

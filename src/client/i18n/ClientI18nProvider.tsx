@@ -1,4 +1,11 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  getCachedAutoTranslation,
+  hasVietnameseChars,
+  normalizeAutoKey,
+  queueAutoTranslation,
+  subscribeAutoTranslations,
+} from './autoTranslate';
 import { ClientI18nContext } from './clientI18nContext';
 import { translateClientViToEn, type ClientLanguage } from './clientTranslations';
 
@@ -16,6 +23,12 @@ function readInitialLanguage(): ClientLanguage {
 
 export function ClientI18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<ClientLanguage>(readInitialLanguage);
+  const [autoVersion, setAutoVersion] = useState(0);
+
+  useEffect(() => {
+    if (lang !== 'en') return;
+    return subscribeAutoTranslations(() => setAutoVersion((v) => v + 1));
+  }, [lang]);
 
   const setLang = useCallback((next: ClientLanguage) => {
     setLangState(next);
@@ -50,8 +63,19 @@ export function ClientI18nProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const t = useCallback(
-    (viText: string) => (lang === 'en' ? translateClientViToEn(viText) : viText),
-    [lang],
+    (viText: string) => {
+      void autoVersion;
+      if (lang !== 'en') return viText;
+      const staticHit = translateClientViToEn(viText);
+      if (staticHit !== viText) return staticHit;
+      const key = normalizeAutoKey(viText);
+      if (!hasVietnameseChars(key)) return viText;
+      const cached = getCachedAutoTranslation(key);
+      if (cached !== undefined) return cached;
+      queueAutoTranslation(key);
+      return viText;
+    },
+    [lang, autoVersion],
   );
 
   const value = useMemo(() => ({ lang, setLang, toggleLang, t }), [lang, setLang, toggleLang, t]);

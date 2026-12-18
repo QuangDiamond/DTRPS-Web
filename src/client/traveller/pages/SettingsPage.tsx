@@ -122,7 +122,12 @@ export default function SettingsPage() {
         />
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2">
-            <span className="truncate text-[15px] font-bold text-[#15384D]">{user.name}</span>
+            <span
+              data-no-translate="true"
+              className="truncate text-[15px] font-bold text-[#15384D]"
+            >
+              {user.name}
+            </span>
           </p>
           <p className="mt-1 truncate text-[10px] text-[#75869C]">{user.email}</p>
         </div>

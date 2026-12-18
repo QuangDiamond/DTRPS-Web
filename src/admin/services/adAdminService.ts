@@ -69,6 +69,13 @@ export const adAdminService = {
 
   advertisements: (params: AdListQuery) =>
     apiRequest<Paged<AdminAdvertisement>>(ENDPOINTS.ads.advertisements, { query: query(params) }),
+  approveAd: (id: number) =>
+    apiRequest<AdminAdvertisement>(ENDPOINTS.ads.approveAdvertisement(id), { method: 'POST' }),
+  rejectAd: (id: number, reason: string) =>
+    apiRequest<AdminAdvertisement>(ENDPOINTS.ads.rejectAdvertisement(id), {
+      method: 'POST',
+      body: { reason },
+    }),
   changeAdStatus: (id: number, status: 'PUBLISHED' | 'SUSPENDED', reason: string) =>
     apiRequest<AdminAdvertisement>(ENDPOINTS.ads.advertisementStatus(id), {
       method: 'PUT',

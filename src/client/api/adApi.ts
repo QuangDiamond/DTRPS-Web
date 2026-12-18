@@ -64,6 +64,8 @@ export interface AdPartnerState {
   eligiblePlaces: number;
 }
 
+export type AdSlotStatus = 'PUBLISHED' | 'PENDING' | 'REJECTED' | 'SUSPENDED';
+
 export interface AdSlotPlace {
   listingId: number;
   placeId: number;
@@ -76,6 +78,14 @@ export interface AdSlotPlace {
   selected: boolean;
   suspended: boolean;
   suspendReason: string | null;
+  adStatus: AdSlotStatus | null;
+  bannerUrl: string | null;
+  rejectReason: string | null;
+}
+
+export interface AdSlotInput {
+  listingId: number;
+  bannerUrl: string | null;
 }
 
 export interface AdSlots {
@@ -129,8 +139,8 @@ export const adApi = {
       body: input,
     }),
   slots: () => clientRequest<AdSlots>(`${BASE}/ad-slots`),
-  saveSlots: (listingIds: number[]) =>
-    clientRequest<AdSlots>(`${BASE}/ad-slots`, { method: 'PUT', body: { listingIds } }),
+  saveSlots: (items: AdSlotInput[]) =>
+    clientRequest<AdSlots>(`${BASE}/ad-slots`, { method: 'PUT', body: { items } }),
   /** Công khai: địa điểm được tài trợ ở trang chủ */
   featured: (limit = 8) =>
     clientRequest<FeaturedPlace[]>(`/featured-places?limit=${limit}`, { auth: false }),

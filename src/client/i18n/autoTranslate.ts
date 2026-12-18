@@ -102,12 +102,12 @@ async function flushBatch(): Promise<void> {
   } finally {
     for (const item of batch) inflight.delete(item);
     if (pendingQueue.size > 0 && flushTimer === null) {
-      flushTimer = window.setTimeout(() => void flushBatch(), 120);
+      flushTimer = window.setTimeout(() => void flushBatch(), 40);
     }
   }
 }
 
-/** Đưa một chuỗi tiếng Việt vào hàng đợi dịch theo lô (debounce 80ms) */
+/** Đưa một chuỗi tiếng Việt vào hàng đợi dịch theo lô (debounce 20ms) */
 export function queueAutoTranslation(text: string): void {
   ensureCacheLoaded();
   const key = normalizeAutoKey(text);
@@ -116,6 +116,6 @@ export function queueAutoTranslation(text: string): void {
   if (memoryCache.has(key) || inflight.has(key) || pendingQueue.has(key)) return;
   pendingQueue.add(key);
   if (flushTimer === null) {
-    flushTimer = window.setTimeout(() => void flushBatch(), 80);
+    flushTimer = window.setTimeout(() => void flushBatch(), 20);
   }
 }

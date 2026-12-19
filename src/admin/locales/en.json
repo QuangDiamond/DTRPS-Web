@@ -32,11 +32,13 @@
       "systemSettings": "System settings",
       "systemAdministration": "System administration",
       "placeCategories": "Service types",
+      "tripPreferences": "Trip preferences",
       "reviewManagement": "Review management",
       "tripManagement": "Trip management",
       "adPayments": "Packages & Payments"
     },
     "placeCategories": "Service types",
+    "tripPreferences": "Trip preferences",
     "reviews": "Review management",
     "trips": "Trip management",
     "payments": "Packages & Payments"

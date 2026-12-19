@@ -1,14 +1,5 @@
 import type { DiningStyle } from '@/client/api/tripFlowApi';
-
-const options: { id: DiningStyle; label: string }[] = [
-  { id: 'VEGETARIAN', label: 'Ăn chay' },
-  { id: 'LOCAL', label: 'Ẩm thực địa phương' },
-  { id: 'INTERNATIONAL', label: 'Ẩm thực quốc tế' },
-  { id: 'SEAFOOD', label: 'Hải sản' },
-  { id: 'BUFFET', label: 'Buffet' },
-  { id: 'FAST_FOOD', label: 'Đồ ăn nhanh' },
-  { id: 'PASTRIES', label: 'Bánh ngọt' },
-];
+import { useFormOptions } from '@/client/traveller/useFormOptions';
 
 export default function DiningStylePicker({
   value,
@@ -17,6 +8,8 @@ export default function DiningStylePicker({
   value: DiningStyle[];
   onChange: (value: DiningStyle[]) => void;
 }) {
+  const { options, loading, failed } = useFormOptions('DINING_STYLE');
+
   const buttonClass = (selected: boolean) =>
     `min-h-9 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-[#0891B2] ${
       selected
@@ -34,7 +27,8 @@ export default function DiningStylePicker({
       >
         Mọi phong cách
       </button>
-      {options.map(({ id, label }) => {
+      {options.map(({ code, label }) => {
+        const id = code as DiningStyle;
         const selected = value.includes(id);
         return (
           <button
@@ -50,6 +44,10 @@ export default function DiningStylePicker({
           </button>
         );
       })}
+      {loading && <span className="text-[11px] text-[#617580]">Đang tải...</span>}
+      {failed && (
+        <span className="text-[11px] text-[#B42318]">Không tải được danh sách phong cách.</span>
+      )}
     </div>
   );
 }

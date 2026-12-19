@@ -1,4 +1,4 @@
-import type { ExperienceQuestionOption } from '@/client/traveller/data/planTrip';
+import type { PreferenceQuestionOption } from '@/client/api/types';
 
 /** Lưới đáp án của một câu hỏi cá nhân hóa (mỗi câu là một bước riêng ở Sở thích du lịch). */
 export default function ExperienceQuestions({
@@ -6,7 +6,7 @@ export default function ExperienceQuestions({
   selected,
   onToggle,
 }: {
-  options: ExperienceQuestionOption[];
+  options: PreferenceQuestionOption[];
   selected: string[];
   onToggle: (code: string) => void;
 }) {
@@ -31,7 +31,7 @@ export default function ExperienceQuestions({
                 isSelected ? 'bg-[#D4F0F3]' : 'bg-[#F1F4F6]'
               }`}
             >
-              {option.emoji}
+              {option.emoji ?? ''}
             </span>
             <span className="min-w-0 flex-1 text-[13px] font-semibold leading-5 text-[#13364A]">
               {option.label}

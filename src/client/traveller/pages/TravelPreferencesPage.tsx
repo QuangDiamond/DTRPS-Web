@@ -7,20 +7,13 @@ import type { TravelPreferences } from '@/client/api/types';
 import { userApi } from '@/client/api/userApi';
 import { CLIENT_ROUTES } from '@/client/routePaths';
 import { type IconOption, toSpecialNeedOptions } from '@/client/traveller/data/preferenceOptions';
-import { EXPERIENCE_QUESTIONS } from '@/client/traveller/data/planTrip';
+import { usePreferenceQuestions } from '@/client/traveller/useFormOptions';
 import ExperienceQuestions from '@/client/traveller/components/ExperienceQuestions';
 import { FormAlert, Notice, Spinner } from '@/client/ui/Blocks';
 import { routeNotice } from '@/client/ui/useNotice';
 import PageBar from '@/client/ui/PageBar';
 
-// 4 câu hỏi cá nhân hóa, mỗi câu một bước riêng, cộng thêm bước "Yêu cầu đặc biệt".
-const STEPS = [
-  ...EXPERIENCE_QUESTIONS.map((question) => ({
-    title: question.title,
-    subtitle: question.subtitle,
-  })),
-  { title: 'Yêu cầu đặc biệt', subtitle: 'Bạn có yêu cầu đặc biệt nào không? (Chọn nếu có)' },
-];
+const SPECIAL_NEEDS_STEP = { title: 'Yêu cầu đặc biệt', subtitle: 'Bạn có yêu cầu đặc biệt nào không? (Chọn nếu có)' };
 
 const EMPTY: TravelPreferences = {
   notes: null,
@@ -113,6 +106,11 @@ export default function TravelPreferencesPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
+  const {
+    questions,
+    loading: questionsLoading,
+    failed: questionsFailed,
+  } = usePreferenceQuestions();
 
   useEffect(() => {
     let active = true;
@@ -140,9 +138,17 @@ export default function TravelPreferencesPage() {
     };
   }, []);
 
-  if (!preferences || !specialNeedOptions) {
+  if (!preferences || !specialNeedOptions || questionsLoading) {
     return <Spinner />;
   }
+  if (questionsFailed || questions.length === 0) {
+    return <FormAlert message="Không tải được câu hỏi sở thích. Vui lòng tải lại trang." />;
+  }
+
+  const STEPS = [
+    ...questions.map((question) => ({ title: question.title, subtitle: question.subtitle })),
+    SPECIAL_NEEDS_STEP,
+  ];
 
   const isLastStep = step === STEPS.length - 1;
   const toggleIn = (key: ListKey, id: string) =>
@@ -171,8 +177,8 @@ export default function TravelPreferencesPage() {
 
   // Mỗi câu cá nhân hóa (4 bước đầu) cần chọn ít nhất một đáp án; yêu cầu đặc biệt không bắt buộc.
   const canContinue =
-    step < EXPERIENCE_QUESTIONS.length
-      ? EXPERIENCE_QUESTIONS[step].options.some((option) =>
+    step < questions.length
+      ? questions[step].options.some((option) =>
           preferences.experiencePreferences.includes(option.code),
         )
       : true;
@@ -211,10 +217,10 @@ export default function TravelPreferencesPage() {
   };
 
   const renderStep = () => {
-    if (step < EXPERIENCE_QUESTIONS.length) {
+    if (step < questions.length) {
       return (
         <ExperienceQuestions
-          options={EXPERIENCE_QUESTIONS[step].options}
+          options={questions[step].options}
           selected={preferences.experiencePreferences}
           onToggle={toggleExperience}
         />

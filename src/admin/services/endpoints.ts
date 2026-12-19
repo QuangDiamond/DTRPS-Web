@@ -85,6 +85,25 @@ export const ENDPOINTS = {
     detail: (categoryId: string) => `/admin/place-categories/${id(categoryId)}`,
     status: (categoryId: string) => `/admin/place-categories/${id(categoryId)}/status`,
   },
+  // Tuỳ chọn form "Lập kế hoạch" (nhịp độ, phong cách ăn uống...) do admin quản lý
+  formOptions: {
+    groups: '/admin/form-options',
+    list: (groupCode: string) => `/admin/form-options/${id(groupCode)}`,
+    create: (groupCode: string) => `/admin/form-options/${id(groupCode)}`,
+    update: (optionId: string) => `/admin/form-options/options/${id(optionId)}`,
+    status: (optionId: string) => `/admin/form-options/options/${id(optionId)}/status`,
+  },
+  // Câu hỏi cá nhân hóa sở thích (mục đích, phong cách, trải nghiệm, kỷ niệm...)
+  preferenceQuestions: {
+    list: '/admin/preference-questions',
+    create: '/admin/preference-questions',
+    update: (questionId: string) => `/admin/preference-questions/${id(questionId)}`,
+    status: (questionId: string) => `/admin/preference-questions/${id(questionId)}/status`,
+    createOption: (questionId: string) => `/admin/preference-questions/${id(questionId)}/options`,
+    updateOption: (optionId: string) => `/admin/preference-questions/options/${id(optionId)}`,
+    optionStatus: (optionId: string) =>
+      `/admin/preference-questions/options/${id(optionId)}/status`,
+  },
   // Quản lý đánh giá: địa điểm (ẩn / hiện kèm lý do) + chuyến đi (chỉ xem)
   reviews: {
     stats: '/admin/reviews/stats',

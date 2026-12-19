@@ -32,11 +32,13 @@
       "systemSettings": "Cài đặt hệ thống",
       "systemAdministration": "Quản trị hệ thống",
       "placeCategories": "Loại hình dịch vụ",
+      "tripPreferences": "Sở thích chuyến đi",
       "reviewManagement": "Quản lý đánh giá",
       "tripManagement": "Quản lý chuyến đi",
       "adPayments": "Gói & Thanh toán"
     },
     "placeCategories": "Loại hình dịch vụ",
+    "tripPreferences": "Sở thích chuyến đi",
     "reviews": "Quản lý đánh giá",
     "trips": "Quản lý chuyến đi",
     "payments": "Gói & Thanh toán"

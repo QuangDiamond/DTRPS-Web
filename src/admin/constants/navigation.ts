@@ -54,6 +54,14 @@ const NAV_ITEMS: (NavItem & { id: string })[] = [
     icon: 'category',
   },
   {
+    id: 'tripPreferences',
+    get label() {
+      return i18n.t('nav.constants.tripPreferences');
+    },
+    path: ROUTES.TRIP_PREFERENCES,
+    icon: 'tune',
+  },
+  {
     id: 'trips',
     get label() {
       return i18n.t('nav.constants.tripManagement');
@@ -143,7 +151,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   {
     id: 'operations',
     title: 'Vận hành & Quảng cáo',
-    items: byId(['trips', 'reviews', 'payments']),
+    items: byId(['tripPreferences', 'trips', 'reviews', 'payments']),
   },
   {
     id: 'system',

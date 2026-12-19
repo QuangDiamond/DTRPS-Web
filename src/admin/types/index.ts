@@ -19,4 +19,5 @@ export type * from './search';
 export type * from './settings';
 export type * from './systemAdmin';
 export type * from './tripAdmin';
+export type * from './tripPreferences';
 export type * from './user';

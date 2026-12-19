@@ -13,7 +13,7 @@ export const SUGGESTION_CATEGORY_LABELS: Record<SuggestionCategory, string> = {
   entertainment: 'Vui chơi',
 };
 
-/** Trùng id với PLAN_INTEREST_OPTIONS để tính độ phù hợp */
+/** Tag nội bộ dùng để tính độ phù hợp (xem TYPE_TAGS/typesToInterests trong data/planTrip.ts) */
 export type InterestTag =
   'beach' | 'food' | 'culture' | 'nature' | 'shopping' | 'adventure' | 'relax';
 

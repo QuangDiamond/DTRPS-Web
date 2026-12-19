@@ -8,24 +8,47 @@ import DiningStylePicker from '@/client/traveller/components/DiningStylePicker';
 import type { CategoryGroup, ReferenceItem, TravelPreferences } from '@/client/api/types';
 import { userApi } from '@/client/api/userApi';
 import { CLIENT_ROUTES } from '@/client/routePaths';
-import {
-  EXPERIENCE_QUESTIONS,
-  EXPERIENCE_TO_CATEGORIES,
-  PACE_OPTIONS,
-  type PaceId,
-  typesToInterests,
-} from '@/client/traveller/data/planTrip';
+import { EXPERIENCE_TO_CATEGORIES, typesToInterests } from '@/client/traveller/data/planTrip';
+import { useFormOptions, usePreferenceQuestions } from '@/client/traveller/useFormOptions';
 import { useTraveller } from '@/client/traveller/travellerContext';
 import PageBar from '@/client/ui/PageBar';
 
 const MAX_BUDGET = 1_000_000_000;
 const moneyFormatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
 
-const PACE_TO_API: Record<PaceId, TravelPace> = {
-  relaxed: 'RELAXED',
-  balanced: 'BALANCED',
-  packed: 'PACKED',
-};
+/** Nháp của form, lưu tạm trong tab để không mất khi sang trang Sở thích rồi quay lại. */
+const DRAFT_KEY = 'planTripDraft';
+
+interface PlanTripDraft {
+  tripNameInput: string;
+  provinceCodes: string[];
+  transports: TripTransport[];
+  diningOverride: DiningStyle[] | null;
+  lodgingCodes: string[];
+  priority: TripRecommendationOptions['priority'];
+  startDate: string;
+  days: number;
+  memberInput: string;
+  budgetInput: string;
+  pace: string;
+}
+
+function readDraft(): Partial<PlanTripDraft> | null {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+    return raw ? (JSON.parse(raw) as Partial<PlanTripDraft>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearDraft() {
+  try {
+    sessionStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // bỏ qua (private mode / storage bị chặn)
+  }
+}
 
 const pad = (value: number) => String(value).padStart(2, '0');
 const toInputDate = (date: Date) =>
@@ -139,23 +162,37 @@ export default function PlanTripPage() {
     ? (location.state as { favoriteProvinceCodes: string[] }).favoriteProvinceCodes
     : [];
 
-  const [tripNameInput, setTripNameInput] = useState('');
+  const [draft] = useState(() => readDraft());
+
+  const [tripNameInput, setTripNameInput] = useState(() => draft?.tripNameInput ?? '');
   const [provinces, setProvinces] = useState<ReferenceItem[]>([]);
   const [provincesFailed, setProvincesFailed] = useState(false);
-  const [provinceCodes, setProvinceCodes] = useState<string[]>(() => favoriteProvinceCodes);
-  const [transports, setTransports] = useState<TripTransport[]>(['car']);
-  const [diningOverride, setDiningOverride] = useState<DiningStyle[] | null>(null);
+  const [provinceCodes, setProvinceCodes] = useState<string[]>(
+    () => draft?.provinceCodes ?? favoriteProvinceCodes,
+  );
+  const [transports, setTransports] = useState<TripTransport[]>(() => draft?.transports ?? ['car']);
+  const [diningOverride, setDiningOverride] = useState<DiningStyle[] | null>(
+    () => draft?.diningOverride ?? null,
+  );
   const [prefersVegetarian, setPrefersVegetarian] = useState(false);
   const diningStyles: DiningStyle[] = diningOverride ?? (prefersVegetarian ? ['VEGETARIAN'] : []);
-  const [lodgingCodes, setLodgingCodes] = useState<string[]>([]);
-  const [priority, setPriority] = useState<TripRecommendationOptions['priority']>('DEFAULT');
-  const [startDate, setStartDate] = useState(() => addDays(new Date(), 7));
-  const [days, setDays] = useState(4);
-  const [memberInput, setMemberInput] = useState('2');
+  const [lodgingCodes, setLodgingCodes] = useState<string[]>(() => draft?.lodgingCodes ?? []);
+  const [priority, setPriority] = useState<TripRecommendationOptions['priority']>(
+    () => draft?.priority ?? 'DEFAULT',
+  );
+  const [startDate, setStartDate] = useState(() => {
+    if (draft?.startDate) {
+      const [year, month, day] = draft.startDate.split('-').map(Number);
+      return new Date(year, month - 1, day);
+    }
+    return addDays(new Date(), 7);
+  });
+  const [days, setDays] = useState(() => draft?.days ?? 4);
+  const [memberInput, setMemberInput] = useState(() => draft?.memberInput ?? '2');
   const members = Number(memberInput);
 
   // Ngân sách TỔNG CHO CHUYẾN ĐI, không tự nhân theo số người.
-  const [budgetInput, setBudgetInput] = useState('');
+  const [budgetInput, setBudgetInput] = useState(() => draft?.budgetInput ?? '');
   const budget = Number(budgetInput);
 
   const [typeGroups, setTypeGroups] = useState<CategoryGroup[]>([]);
@@ -164,10 +201,47 @@ export default function PlanTripPage() {
   const [savedExperiencePreferences, setSavedExperiencePreferences] = useState<string[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [categoriesFailed, setCategoriesFailed] = useState(false);
-  const [pace, setPace] = useState<PaceId>('balanced');
+  const [pace, setPace] = useState<string>(() => draft?.pace ?? 'BALANCED');
+  const { options: paceOptions } = useFormOptions('PACE');
+  const { options: transportOptions } = useFormOptions('TRANSPORT');
+  const { questions: experienceQuestions } = usePreferenceQuestions();
 
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // Lưu nháp mỗi khi khách đổi gì đó, để không mất khi đi thiết lập Sở thích rồi quay lại.
+  useEffect(() => {
+    const data: PlanTripDraft = {
+      tripNameInput,
+      provinceCodes,
+      transports,
+      diningOverride,
+      lodgingCodes,
+      priority,
+      startDate: toInputDate(startDate),
+      days,
+      memberInput,
+      budgetInput,
+      pace,
+    };
+    try {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify(data));
+    } catch {
+      // bỏ qua (private mode / storage bị chặn)
+    }
+  }, [
+    tripNameInput,
+    provinceCodes,
+    transports,
+    diningOverride,
+    lodgingCodes,
+    priority,
+    startDate,
+    days,
+    memberInput,
+    budgetInput,
+    pace,
+  ]);
 
   useEffect(() => {
     let active = true;
@@ -220,9 +294,9 @@ export default function PlanTripPage() {
   const endDate = addDays(startDate, days - 1);
   const minDate = toInputDate(new Date());
   const experienceSet = new Set(savedExperiencePreferences);
-  const selectedExperienceOptions = EXPERIENCE_QUESTIONS.flatMap((question) =>
-    [...question.options],
-  ).filter((option) => experienceSet.has(option.code));
+  const selectedExperienceOptions = experienceQuestions
+    .flatMap((question) => [...question.options])
+    .filter((option) => experienceSet.has(option.code));
 
   const setBudgetValue = (value: string) => {
     setBudgetInput(value.replace(/\D/g, ''));
@@ -291,8 +365,10 @@ export default function PlanTripPage() {
         description: null,
         categoryCodes,
         experiencePreferences: savedExperiencePreferences,
-        travelPace: PACE_TO_API[pace],
+        travelPace: pace as TravelPace,
       });
+
+      clearDraft();
 
       // Giữ tương thích với state cũ ở các màn khác.
       const groupCodes = typeGroups
@@ -470,22 +546,21 @@ export default function PlanTripPage() {
 
         <SectionCard icon="near_me" title="Phương tiện" subtitle="Có thể chọn nhiều phương tiện">
           <div className="grid grid-cols-3 gap-2">
-            {([
-              ['walk', 'Đi bộ', 'directions_walk'],
-              ['car', 'Ô tô', 'directions_car'],
-              ['motorbike', 'Xe máy', 'two_wheeler'],
-            ] as const).map(([value, label, icon]) => (
-              <button key={value} type="button" aria-pressed={transports.includes(value)}
-                onClick={() => setTransports((selected) => selected.includes(value)
-                  ? selected.filter((item) => item !== value)
-                  : [...selected, value])}
-                className={`flex min-h-12 flex-wrap items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-xs font-bold focus-visible:outline-2 focus-visible:outline-[#0891B2] ${
-                  transports.includes(value) ? 'border-[#0891B2] bg-[#E1F9FB] text-[#0E7490]' : 'border-[#E3E7F0] bg-[#F8F8FF] text-[#506581] hover:border-[#0891B2]'
-                }`}>
-                <Icon name={icon} className="text-[19px]" />
-                {label}
-              </button>
-            ))}
+            {transportOptions.map((item) => {
+              const value = item.code as TripTransport;
+              return (
+                <button key={item.code} type="button" aria-pressed={transports.includes(value)}
+                  onClick={() => setTransports((selected) => selected.includes(value)
+                    ? selected.filter((entry) => entry !== value)
+                    : [...selected, value])}
+                  className={`flex min-h-12 flex-wrap items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-xs font-bold focus-visible:outline-2 focus-visible:outline-[#0891B2] ${
+                    transports.includes(value) ? 'border-[#0891B2] bg-[#E1F9FB] text-[#0E7490]' : 'border-[#E3E7F0] bg-[#F8F8FF] text-[#506581] hover:border-[#0891B2]'
+                  }`}>
+                  {item.icon && <Icon name={item.icon} className="text-[19px]" />}
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
         </SectionCard>
         <SectionCard icon="restaurant" title="Ăn uống" subtitle="Có thể chọn nhiều phong cách">
@@ -570,15 +645,15 @@ export default function PlanTripPage() {
             subtitle="Tần suất và mật độ hoạt động"
           >
             <div role="radiogroup" aria-label="Nhịp độ chuyến đi" className="grid gap-2 sm:grid-cols-3">
-              {PACE_OPTIONS.map((item) => {
-                const selected = item.id === pace;
+              {paceOptions.map((item) => {
+                const selected = item.code === pace;
                 return (
                   <button
-                    key={item.id}
+                    key={item.code}
                     type="button"
                     role="radio"
                     aria-checked={selected}
-                    onClick={() => setPace(item.id)}
+                    onClick={() => setPace(item.code)}
                     className={`flex min-w-0 items-start rounded-xl p-2.5 text-left ${
                       selected
                         ? 'border-[1.5px] border-[#0891B2] bg-[#E1F9FB]'
@@ -598,11 +673,11 @@ export default function PlanTripPage() {
                         {item.label}
                       </span>
                       <span className="text-[10px] font-semibold text-[#0891B2]">
-                        {item.perDay}
+                        {item.extra?.perDay ? String(item.extra.perDay) : ''}
                       </span>
                     </span>
                     <span className="mt-0.5 block text-[11px] text-[#72818C]">
-                      {item.description}
+                      {item.extra?.description ? String(item.extra.description) : ''}
                     </span>
                   </span>
                   </button>

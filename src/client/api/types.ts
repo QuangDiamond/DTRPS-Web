@@ -197,6 +197,33 @@ export interface PlaceDetail {
   images: PlaceImage[];
 }
 
+/**
+ * Một tuỳ chọn admin-managed trên form Lập kế hoạch (đi cùng ai, ngân sách, nhịp độ, phong cách
+ * ăn uống...). {@code extra} là các trường phụ tuỳ nhóm (ví dụ budget có "estimate", pace có
+ * "description") — xem FormOptionService ở backend.
+ */
+export interface FormOption {
+  code: string;
+  label: string;
+  icon: string | null;
+  extra: Record<string, unknown> | null;
+}
+
+/** Một lựa chọn trong câu hỏi "Sở thích du lịch" (purpose/style/experience/memory...) */
+export interface PreferenceQuestionOption {
+  code: string;
+  emoji: string | null;
+  label: string;
+}
+
+export interface PreferenceQuestion {
+  code: string;
+  icon: string | null;
+  title: string;
+  subtitle: string | null;
+  options: PreferenceQuestionOption[];
+}
+
 export interface ListingRevision {
   id: number;
   listingId: number;

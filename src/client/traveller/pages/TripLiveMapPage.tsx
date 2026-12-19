@@ -36,7 +36,8 @@ import {
 } from '@/client/traveller/navigation/geo';
 
 import { useGpsTracker } from '@/client/traveller/navigation/useGpsTracker';
-import { speakWebVi, stopWebSpeech } from '@/client/traveller/navigation/voice';
+import { useClientI18n } from '@/client/i18n/clientI18nContext';
+import { speakNavigation, stopWebSpeech } from '@/client/traveller/navigation/voice';
 
 import TravelMap, {
   type MapPoint,
@@ -206,6 +207,7 @@ export default function TripLiveMapPage() {
   // Đang chờ người dùng bấm lên bản đồ để chọn vị trí xuất phát.
   const [picking, setPicking] = useState(false);
 
+  const { lang } = useClientI18n();
   // Lớp bản đồ và giọng đọc: giữ nguyên xuyên suốt cả ngày (không reset khi sang điểm tiếp theo).
   const [satellite, setSatellite] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
@@ -310,8 +312,9 @@ export default function TripLiveMapPage() {
   // Chặng đã qua (đã đến/bỏ qua) mà người dùng bấm xem lại trong "Lộ trình trong ngày".
   const previewedPastStop =
     previewStopId !== null && previewStopId !== displayStop?.itemId
-      ? (stops.find((item) => item.itemId === previewStopId && statusOf(item.itemId) !== 'PENDING') ??
-        null)
+      ? (stops.find(
+          (item) => item.itemId === previewStopId && statusOf(item.itemId) !== 'PENDING',
+        ) ?? null)
       : null;
 
   const nextItemId = pendingStop?.itemId ?? null;
@@ -1044,14 +1047,14 @@ export default function TripLiveMapPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [satellite]);
 
-  // Giọng đọc chỉ đường tiếng Việt (theo tuyến đang dẫn: tuyến tới điểm dừng hoặc tới cây xăng).
+  // Giọng đọc chỉ đường song ngữ VI/EN (theo tuyến đang dẫn: tuyến tới điểm dừng hoặc tới cây xăng).
   useEffect(() => {
     if (!navMode || !voiceEnabled || dayStatus !== 'IN_PROGRESS' || !guidance || !pendingStop) {
       return;
     }
 
     const stopKey = detourStop ? `gas:${detourStop.placeId}` : `stop:${pendingStop.itemId}`;
-    const key = `${stopKey}:${selectedRouteIndex}:${guidance.icon}:${guidance.text}`;
+    const key = `${lang}:${stopKey}:${selectedRouteIndex}:${guidance.icon}:${guidance.text}`;
 
     if (lastSpokenRef.current === key) return;
 
@@ -1063,10 +1066,20 @@ export default function TripLiveMapPage() {
 
     legAnnouncedRef.current = stopKey;
 
-    speakWebVi(
+    speakNavigation(
       newLeg ? `Tiếp tục đi tới ${pendingStop.placeName}. ${guidance.speech}` : guidance.speech,
+      lang,
     );
-  }, [navMode, voiceEnabled, dayStatus, guidance, pendingStop, detourStop, selectedRouteIndex]);
+  }, [
+    navMode,
+    voiceEnabled,
+    dayStatus,
+    guidance,
+    pendingStop,
+    detourStop,
+    selectedRouteIndex,
+    lang,
+  ]);
 
   // Tắt loa / thoát dẫn đường / rời trang thì dừng đọc ngay.
   useEffect(() => {
@@ -1396,10 +1409,7 @@ export default function TripLiveMapPage() {
           aria-expanded={sidebarOpen}
           className="absolute top-1/2 left-0 z-[450] hidden h-12 w-[23px] -translate-y-1/2 items-center justify-center rounded-r-lg border border-l-0 border-[#DADCE0] bg-white text-[#5F6368] shadow-[2px_1px_4px_rgba(60,64,67,0.3)] transition-colors hover:bg-[#F1F3F4] hover:text-[#202124] md:flex"
         >
-          <Icon
-            name={sidebarOpen ? 'arrow_left' : 'arrow_right'}
-            className="text-[22px]"
-          />
+          <Icon name={sidebarOpen ? 'arrow_left' : 'arrow_right'} className="text-[22px]" />
         </button>
 
         {/* HEADER BẢN ĐỒ — chừa lề phải 56px để không che cụm nút + / − / La bàn của MapLibre */}
@@ -2039,10 +2049,13 @@ export default function TripLiveMapPage() {
                   : 'bg-[#0E7490] text-white shadow-[0_6px_14px_rgba(14,116,144,0.25)] hover:bg-[#0B5F77]'
               }`}
             >
-              <Icon name={navMode ? 'close' : 'navigation'} filled={!navMode} className="text-[19px]" />
+              <Icon
+                name={navMode ? 'close' : 'navigation'}
+                filled={!navMode}
+                className="text-[19px]"
+              />
               {navMode ? 'Thoát dẫn đường' : 'Bắt đầu dẫn đường'}
             </button>
-
           </section>
         )}
 

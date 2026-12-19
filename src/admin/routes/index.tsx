@@ -24,6 +24,7 @@ const PlaceCatalogPage = lazy(() => import('@/admin/pages/PlaceCatalog/PlaceCata
 const PlaceCatalogDetailPage = lazy(() => import('@/admin/pages/PlaceCatalog/PlaceCatalogDetailPage'));
 const PlaceEditorPage = lazy(() => import('@/admin/pages/PlaceCatalog/PlaceEditorPage'));
 const PlaceCategoriesPage = lazy(() => import('@/admin/pages/PlaceCategories/PlaceCategoriesPage'));
+const TripPreferencesPage = lazy(() => import('@/admin/pages/TripPreferences/TripPreferencesPage'));
 const ReviewAdminPage = lazy(() => import('@/admin/pages/ReviewAdmin/ReviewAdminPage'));
 const AdPaymentsPage = lazy(() => import('@/admin/pages/AdPayments/AdPaymentsPage'));
 const TripAdminPage = lazy(() => import('@/admin/pages/TripAdmin/TripAdminPage'));
@@ -90,6 +91,7 @@ export const router = createBrowserRouter([
           { path: ROUTES.POI_NEW, element: <PlaceEditorPage /> },
           { path: ROUTES.POI_EDIT, element: <PlaceEditorPage /> },
           { path: ROUTES.PLACE_CATEGORIES, element: <PlaceCategoriesPage /> },
+          { path: ROUTES.TRIP_PREFERENCES, element: <TripPreferencesPage /> },
           { path: ROUTES.REVIEWS, element: <ReviewAdminPage /> },
           { path: ROUTES.PAYMENTS, element: <AdPaymentsPage /> },
           { path: ROUTES.TRIPS, element: <TripAdminPage /> },

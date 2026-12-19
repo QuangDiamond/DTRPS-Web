@@ -59,7 +59,7 @@ const GUEST_PARTNER: PartnerProfileValue = {
 export function ClientAppLayout() {
   // Du khách / đối tác: giữ đăng nhập theo "Ghi nhớ" (30 ngày), không tự đăng xuất khi để yên —
   // giống Google, Shopee. Đổi mật khẩu / khoá tài khoản thì backend thu hồi phiên.
-  const { user } = useClientAuth();
+  const { user, hasRole } = useClientAuth();
   if (!user) {
     return (
       <PartnerProfileContext.Provider value={GUEST_PARTNER}>
@@ -69,15 +69,17 @@ export function ClientAppLayout() {
       </PartnerProfileContext.Provider>
     );
   }
-  // key: đổi tài khoản thì tải lại hồ sơ đối tác + dữ liệu du khách
-  return (
-    <PartnerProfileProvider key={user.id}>
-      <ClientLiveProvider key={user.id} userId={user.id}>
-        <TravellerProvider key={user.id} userId={user.id}>
-          <ClientShell />
-        </TravellerProvider>
-      </ClientLiveProvider>
-    </PartnerProfileProvider>
+  const layout = (
+    <ClientLiveProvider key={user.id} userId={user.id}>
+      <TravellerProvider key={user.id} userId={user.id}>
+        <ClientShell />
+      </TravellerProvider>
+    </ClientLiveProvider>
+  );
+  return hasRole('BUSINESS_OWNER') ? (
+    <PartnerProfileProvider key={user.id}>{layout}</PartnerProfileProvider>
+  ) : (
+    <PartnerProfileContext.Provider value={GUEST_PARTNER}>{layout}</PartnerProfileContext.Provider>
   );
 }
 

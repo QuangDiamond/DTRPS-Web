@@ -11,7 +11,9 @@ function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex justify-between gap-4 border-t border-[#E9EEEE] py-2.5 first:border-t-0">
       <dt className="shrink-0 text-[12px] text-client-muted">{label}</dt>
-      <dd className="text-right text-[13px] font-semibold break-words text-client-ink">{value}</dd>
+      <dd className="min-w-0 flex-1 text-right text-[13px] font-semibold break-words text-client-ink">
+        {value}
+      </dd>
     </div>
   );
 }
@@ -157,7 +159,7 @@ export default function PlaceDetailsView({
                     href={place.website}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-client-primary hover:underline"
+                    className="break-all text-client-primary hover:underline"
                   >
                     {place.website}
                   </a>

@@ -18,14 +18,8 @@ import DiningStylePicker from '@/client/traveller/components/DiningStylePicker';
 import SectionCard from '@/client/traveller/components/SectionCard';
 import { categoryCodesToTypes, typesToCategoryCodes } from '@/client/traveller/data/planForm';
 import { canEditPlan, planStatusInfo } from '@/client/traveller/data/planStatus';
-import { PACE_OPTIONS } from '@/client/traveller/data/planTrip';
+import { useFormOptions } from '@/client/traveller/useFormOptions';
 import PageBar from '@/client/ui/PageBar';
-
-const PACE_TO_API: Record<string, TravelPace> = {
-  relaxed: 'RELAXED',
-  balanced: 'BALANCED',
-  packed: 'PACKED',
-};
 
 const inputClass =
   'h-11 w-full rounded-2xl border border-[#E3E7F0] bg-[#F8F8FF] px-3.5 text-[14px] font-semibold text-[#13364A] focus:ring-2 focus:ring-client-primary/30 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60';
@@ -102,6 +96,8 @@ export default function EditTripPlanPage() {
   const [retryCount, setRetryCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const { options: paceOptions } = useFormOptions('PACE');
+  const { options: transportOptions } = useFormOptions('TRANSPORT');
 
   useEffect(() => {
     if (!Number.isInteger(planId) || planId <= 0) {
@@ -437,35 +433,32 @@ export default function EditTripPlanPage() {
             {/* PHƯƠNG TIỆN */}
             <SectionCard icon="near_me" title="Phương tiện" subtitle="Có thể chọn nhiều phương tiện">
               <div className="grid grid-cols-3 gap-2">
-                {(
-                  [
-                    ['walk', 'Đi bộ', 'directions_walk'],
-                    ['car', 'Ô tô', 'directions_car'],
-                    ['motorbike', 'Xe máy', 'two_wheeler'],
-                  ] as const
-                ).map(([value, label, icon]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={form.transports.includes(value)}
-                    onClick={() =>
-                      update(
-                        'transports',
+                {transportOptions.map((item) => {
+                  const value = item.code as TripTransport;
+                  return (
+                    <button
+                      key={item.code}
+                      type="button"
+                      aria-pressed={form.transports.includes(value)}
+                      onClick={() =>
+                        update(
+                          'transports',
+                          form.transports.includes(value)
+                            ? form.transports.filter((entry) => entry !== value)
+                            : [...form.transports, value],
+                        )
+                      }
+                      className={`flex min-h-12 flex-wrap items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-xs font-bold focus-visible:outline-2 focus-visible:outline-[#0891B2] ${
                         form.transports.includes(value)
-                          ? form.transports.filter((item) => item !== value)
-                          : [...form.transports, value],
-                      )
-                    }
-                    className={`flex min-h-12 flex-wrap items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-xs font-bold focus-visible:outline-2 focus-visible:outline-[#0891B2] ${
-                      form.transports.includes(value)
-                        ? 'border-[#0891B2] bg-[#E1F9FB] text-[#0E7490]'
-                        : 'border-[#E3E7F0] bg-[#F8F8FF] text-[#506581] hover:border-[#0891B2]'
-                    }`}
-                  >
-                    <Icon name={icon} className="text-[19px]" />
-                    {label}
-                  </button>
-                ))}
+                          ? 'border-[#0891B2] bg-[#E1F9FB] text-[#0E7490]'
+                          : 'border-[#E3E7F0] bg-[#F8F8FF] text-[#506581] hover:border-[#0891B2]'
+                      }`}
+                    >
+                      {item.icon && <Icon name={item.icon} className="text-[19px]" />}
+                      {item.label}
+                    </button>
+                  );
+                })}
               </div>
             </SectionCard>
 
@@ -529,12 +522,12 @@ export default function EditTripPlanPage() {
         {/* NHỊP ĐỘ */}
         <SectionCard icon="speed" title="Nhịp độ chuyến đi" subtitle="Tần suất và mật độ hoạt động">
           <div role="radiogroup" aria-label="Nhịp độ chuyến đi" className="grid grid-cols-3 gap-2">
-            {PACE_OPTIONS.map((item) => {
-              const value = PACE_TO_API[item.id];
+            {paceOptions.map((item) => {
+              const value = item.code as TravelPace;
               const selected = form.travelPace === value;
               return (
                 <button
-                  key={item.id}
+                  key={item.code}
                   type="button"
                   role="radio"
                   aria-checked={selected}
@@ -546,7 +539,9 @@ export default function EditTripPlanPage() {
                   }`}
                 >
                   <span className="block text-[12px] font-bold text-[#13364A]">{item.label}</span>
-                  <span className="block text-[10px] text-[#0891B2]">{item.perDay}</span>
+                  <span className="block text-[10px] text-[#0891B2]">
+                    {item.extra?.perDay ? String(item.extra.perDay) : ''}
+                  </span>
                 </button>
               );
             })}

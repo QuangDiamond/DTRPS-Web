@@ -8,7 +8,13 @@ import TravelMap, {
   type RouteOptionOverlay,
   type TravelMapHandle,
 } from '@/client/traveller/components/TravelMap';
+import { useClientI18n } from '@/client/i18n/clientI18nContext';
 import { formatMeters, formatSeconds, maneuverIcon } from '@/client/traveller/navigation/geo';
+import {
+  buildStepSpeech,
+  speakNavigation,
+  stopWebSpeech,
+} from '@/client/traveller/navigation/voice';
 
 type Coordinate = [number, number];
 
@@ -49,29 +55,6 @@ const VEHICLES: { value: GoongVehicle; label: string; icon: string }[] = [
   { value: 'bike', label: 'Xe máy', icon: 'two_wheeler' },
 ];
 
-/** Đọc chỉ đường tiếng Việt bằng Web Speech API (miễn phí, có sẵn trên trình duyệt) */
-function speakWebVi(text: string): void {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text.trim()) return;
-  try {
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'vi-VN';
-    utterance.rate = 1.05;
-    window.speechSynthesis.speak(utterance);
-  } catch {
-    // Bỏ qua nếu trình duyệt chặn speechSynthesis
-  }
-}
-
-function stopWebSpeech(): void {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-  } catch {
-    // Bỏ qua
-  }
-}
-
 interface PlaceDirectionsMapProps {
   placeId: number;
   placeName: string;
@@ -100,6 +83,7 @@ export default function PlaceDirectionsMap({
   onRequireLogin,
   directionsSignal = 0,
 }: PlaceDirectionsMapProps) {
+  const { lang } = useClientI18n();
   const sectionRef = useRef<HTMLDivElement>(null);
   const inlineMapRef = useRef<TravelMapHandle>(null);
   const modalMapRef = useRef<TravelMapHandle>(null);
@@ -545,19 +529,16 @@ export default function PlaceDirectionsMap({
     ? (activeRoute.durationText ?? formatSeconds(activeRoute.durationSeconds))
     : null;
 
-  // Đọc hướng dẫn bước đầu tiên bằng giọng tiếng Việt khi bật Bắt đầu đi hoặc đổi tuyến
+  // Đọc hướng dẫn bước đầu tiên theo ngôn ngữ VI/EN khi bật Bắt đầu đi hoặc đổi tuyến
   useEffect(() => {
     const firstStep = activeRoute?.steps?.[0];
     if (!navigating || !voiceEnabled || !firstStep) return;
-    const key = `${detourStop?.placeId ?? 'main'}:${selectedRouteIndex}:${firstStep.instruction}`;
+    const key = `${lang}:${detourStop?.placeId ?? 'main'}:${selectedRouteIndex}:${firstStep.instruction}`;
     if (lastSpokenRef.current === key) return;
     lastSpokenRef.current = key;
-    const dist =
-      firstStep.distanceMeters >= 30
-        ? `Trong ${firstStep.distanceText ?? formatMeters(firstStep.distanceMeters)}, `
-        : '';
-    speakWebVi(`${dist}${firstStep.instruction}`);
-  }, [activeRoute, detourStop?.placeId, navigating, selectedRouteIndex, voiceEnabled]);
+    const speech = buildStepSpeech(firstStep.instruction, firstStep.distanceMeters, lang);
+    if (speech) speakNavigation(speech, lang);
+  }, [activeRoute, detourStop?.placeId, lang, navigating, selectedRouteIndex, voiceEnabled]);
 
   return (
     <div ref={sectionRef} className="mt-7 scroll-mt-24">

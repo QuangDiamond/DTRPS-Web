@@ -27,7 +27,24 @@ interface Draft {
   description: string;
 }
 
-const CODE_PATTERN = /^[a-z0-9_]{2,50}$/;
+/** Tự động sinh mã kỹ thuật (a-z0-9_, 2–50 ký tự, không trùng mã đã có) từ tên loại hình */
+function generateCategoryCode(name: string, existingCodes: Set<string>): string {
+  const base = name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 44);
+  const root = base.length >= 2 ? base : `loai_${base || 'moi'}`;
+  if (!existingCodes.has(root)) return root;
+  let suffix = 2;
+  while (existingCodes.has(`${root}_${suffix}`)) {
+    suffix += 1;
+  }
+  return `${root}_${suffix}`.slice(0, 50);
+}
 
 /**
  * /admin/place-categories — loại địa điểm dưới 4 nhóm dịch vụ cố định.
@@ -120,21 +137,23 @@ export default function PlaceCategoriesPage() {
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!draft) return;
-    const code = draft.code.trim();
-    if (!draft.category && !CODE_PATTERN.test(code)) {
-      setDraftError(t('placeCategories.errors.code'));
-      return;
-    }
-    if (draft.name.trim().length < 2) {
+    const trimmedName = draft.name.trim();
+    if (trimmedName.length < 2) {
       setDraftError(t('placeCategories.errors.name'));
       return;
     }
+    const existingCodes = new Set(
+      (groups ?? []).flatMap((group) => group.types.map((type) => type.code.toLowerCase())),
+    );
+    const code = draft.category
+      ? draft.category.code
+      : generateCategoryCode(trimmedName, existingCodes);
     setSaving(true);
     setDraftError('');
     const input = {
       groupCode: draft.groupCode,
       code,
-      name: draft.name.trim(),
+      name: trimmedName,
       description: draft.description.trim() || null,
     };
     try {
@@ -216,7 +235,6 @@ export default function PlaceCategoriesPage() {
                         {type.name}
                       </span>
                       <span className="block truncate font-body-sm text-body-sm text-outline">
-                        <code>{type.code}</code> ·{' '}
                         {t('placeCategories.places', { count: type.placeCount })}
                         {type.description && ` · ${type.description}`}
                       </span>
@@ -288,29 +306,6 @@ export default function PlaceCategoriesPage() {
                   </option>
                 ))}
               </select>
-            </FormField>
-            <FormField
-              label={t('placeCategories.fields.code')}
-              required={!draft.category}
-              hint={
-                draft.category
-                  ? t('placeCategories.fields.codeFixed')
-                  : t('placeCategories.fields.codeHint')
-              }
-            >
-              <input
-                value={draft.code}
-                disabled={Boolean(draft.category)}
-                maxLength={50}
-                placeholder="hot_spring"
-                onChange={(event) =>
-                  setDraft({
-                    ...draft,
-                    code: event.target.value.toLowerCase().replace(/\s+/g, '_'),
-                  })
-                }
-                className={INPUT_CLASS}
-              />
             </FormField>
             <FormField label={t('placeCategories.fields.name')} required>
               <input

@@ -20,6 +20,7 @@ export class ClientApiError extends Error {
 /** Phiên đăng nhập do ClientAuthProvider đăng ký vào */
 export interface SessionBinding {
   getAccessToken: () => string | null;
+  getSessionVersion: () => number;
   /** Lấy access token mới bằng refresh token; trả false nếu phiên đã hết */
   refresh: () => Promise<boolean>;
   onExpired: () => void;
@@ -63,13 +64,12 @@ function parseError(status: number, payload: unknown): ClientApiError {
   return new ClientApiError(FALLBACK_ERROR, status);
 }
 
-async function send(path: string, options: RequestOptions): Promise<Response> {
-  const { method = 'GET', body, auth = true, timeoutMs = REQUEST_TIMEOUT_MS } = options;
+async function send(path: string, options: RequestOptions, token: string | null): Promise<Response> {
+  const { method = 'GET', body, timeoutMs = REQUEST_TIMEOUT_MS } = options;
   const isForm = body instanceof FormData;
   const headers: Record<string, string> = { Accept: 'application/json', 'Accept-Language': 'vi' };
   // FormData: để trình duyệt tự đặt multipart boundary
   if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
-  const token = auth ? session?.getAccessToken() : null;
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const controller = new AbortController();
@@ -90,21 +90,24 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
 }
 
 export async function clientRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const auth = options.auth ?? true;
-  // Chỉ xử lý "hết phiên" khi request có gửi token; khách gọi API cần đăng nhập thì báo lỗi bình thường
-  const sentToken = auth && Boolean(session?.getAccessToken());
-  let response = await send(path, options);
+  const binding = options.auth === false ? null : session;
+  const version = binding?.getSessionVersion();
+  const sentToken = binding?.getAccessToken() ?? null;
+  let response = await send(path, options, sentToken);
 
-  // Access token hết hạn (mặc định 15 phút): làm mới một lần rồi gửi lại
-  if (response.status === 401 && sentToken && session) {
-    if (await session.refresh()) {
-      response = await send(path, options);
+  if (response.status === 401 && sentToken && binding && binding === session
+      && binding.getSessionVersion() === version) {
+    const currentToken = binding.getAccessToken();
+    if (currentToken === sentToken) await binding.refresh();
+    const retryToken = binding.getAccessToken();
+    if (binding === session && binding.getSessionVersion() === version
+        && retryToken && retryToken !== sentToken) {
+      response = await send(path, options, retryToken);
     }
-    if (response.status === 401) {
-      // Phiên không còn dùng được (bị thu hồi, đổi DB…): đăng xuất rồi gửi lại như khách.
-      // Trang công khai vẫn hiện bình thường; trang cần đăng nhập thì guard chuyển về đăng nhập.
-      session.onExpired();
-      response = await send(path, { ...options, auth: false });
+    if (response.status === 401 && binding === session
+        && binding.getSessionVersion() === version
+        && binding.getAccessToken() === retryToken && retryToken) {
+      binding.onExpired();
     }
   }
 

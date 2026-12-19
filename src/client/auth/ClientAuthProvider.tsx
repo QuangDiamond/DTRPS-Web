@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type AuthPortal, authApi } from '@/client/api/authApi';
 import { userApi } from '@/client/api/userApi';
 import { bindSession } from '@/client/api/http';
@@ -6,6 +6,7 @@ import type { AuthResponse, ClientUser, RoleName } from '@/client/api/types';
 import { ClientAuthContext } from './clientAuthContext';
 import { clientSessionEnd } from '@/shared/utils/sessionEnd';
 import { type ClientSession, clearSession, readSession, writeSession } from './sessionStorage';
+import { Spinner } from '@/client/ui/Blocks';
 
 const toSession = (response: AuthResponse, remember: boolean): ClientSession => ({
   accessToken: response.accessToken,
@@ -14,15 +15,28 @@ const toSession = (response: AuthResponse, remember: boolean): ClientSession => 
   remember,
 });
 
+function needsRefresh(session: ClientSession | null): boolean {
+  if (!session) return false;
+  try {
+    const payload = session.accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const { exp } = JSON.parse(atob(payload)) as { exp?: number };
+    return typeof exp !== 'number' || exp * 1000 <= Date.now() + 30_000;
+  } catch {
+    return true;
+  }
+}
+
 /** Phiên đăng nhập của du khách / đối tác (tách hoàn toàn với AuthProvider của admin) */
 export default function ClientAuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<ClientSession | null>(readSession);
+  const [restoring, setRestoring] = useState(() => needsRefresh(session));
   const sessionRef = useRef(session);
-  sessionRef.current = session;
+  const sessionVersion = useRef(0);
   // Nhiều request cùng gặp 401 chỉ làm mới token một lần
-  const refreshing = useRef<Promise<boolean> | null>(null);
+  const refreshing = useRef<{ token: string; result: Promise<boolean> } | null>(null);
 
   const save = useCallback((next: ClientSession | null) => {
+    if (sessionRef.current?.user.id !== next?.user.id) sessionVersion.current += 1;
     if (next) writeSession(next);
     else clearSession();
     sessionRef.current = next;
@@ -30,20 +44,22 @@ export default function ClientAuthProvider({ children }: { children: ReactNode }
   }, []);
 
   const refreshSession = useCallback(() => {
-    if (refreshing.current) return refreshing.current;
     const current = sessionRef.current;
     if (!current) return Promise.resolve(false);
-    refreshing.current = authApi
+    if (refreshing.current?.token === current.refreshToken) return refreshing.current.result;
+    const result = authApi
       .refresh(current.refreshToken)
       .then((response) => {
+        if (sessionRef.current?.refreshToken !== current.refreshToken) return false;
         save(toSession(response, current.remember));
         return true;
       })
       .catch(() => false)
       .finally(() => {
-        refreshing.current = null;
+        if (refreshing.current?.result === result) refreshing.current = null;
       });
-    return refreshing.current;
+    refreshing.current = { token: current.refreshToken, result };
+    return result;
   }, [save]);
 
   // Gắn phiên vào HTTP client NGAY lần render đầu và KHÔNG gỡ ra trong cleanup của effect:
@@ -54,6 +70,7 @@ export default function ClientAuthProvider({ children }: { children: ReactNode }
   useState(() => {
     bindSession({
       getAccessToken: () => sessionRef.current?.accessToken ?? null,
+      getSessionVersion: () => sessionVersion.current,
       refresh: refreshSession,
       onExpired: () => {
         // Phiên hết hạn / bị thu hồi khi đang dùng → trang đăng nhập giải thích lý do
@@ -63,6 +80,21 @@ export default function ClientAuthProvider({ children }: { children: ReactNode }
     });
     return true;
   });
+
+  useEffect(() => {
+    if (!restoring) return;
+    const storedToken = sessionRef.current?.refreshToken;
+    let active = true;
+    void refreshSession().then((ok) => {
+      if (!active) return;
+      if (!ok && storedToken && sessionRef.current?.refreshToken === storedToken) {
+        clientSessionEnd.set('expired');
+        save(null);
+      }
+      setRestoring(false);
+    });
+    return () => { active = false; };
+  }, [restoring, refreshSession, save]);
 
   const login = useCallback(
     async (email: string, password: string, remember: boolean, portal?: AuthPortal) => {
@@ -126,5 +158,5 @@ export default function ClientAuthProvider({ children }: { children: ReactNode }
     [user, login, loginWithGoogle, changePassword, logout, updateUser, refreshSession, hasRole],
   );
 
-  return <ClientAuthContext.Provider value={value}>{children}</ClientAuthContext.Provider>;
+  return <ClientAuthContext.Provider value={value}>{restoring ? <Spinner /> : children}</ClientAuthContext.Provider>;
 }

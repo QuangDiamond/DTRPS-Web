@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '@/shared/components';
+import { fallbackImageOnError, optimizeImageUrl } from '@/shared/utils/image';
 import { errorMessage } from '@/client/api/http';
 import { placesApi } from '@/client/api/placesApi';
 import type { PlaceSummary } from '@/client/api/types';
@@ -171,7 +172,14 @@ export default function HomePlaceSearch() {
             >
               <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-[#DBEEF0]">
                 {place.coverUrl ? (
-                  <img src={place.coverUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+                  <img
+                    src={optimizeImageUrl(place.coverUrl, 160)}
+                    onError={fallbackImageOnError(place.coverUrl)}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover"
+                  />
                 ) : (
                   <div className="flex h-full items-center justify-center">
                     <Icon name="landscape" className="text-[20px] text-[#70B4BB]" />

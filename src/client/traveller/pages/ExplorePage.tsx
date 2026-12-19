@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '@/shared/components';
+import { fallbackImageOnError, optimizeImageUrl } from '@/shared/utils/image';
 import { errorMessage } from '@/client/api/http';
 import { placesApi } from '@/client/api/placesApi';
 import { referenceApi } from '@/client/api/referenceApi';
@@ -62,9 +63,11 @@ function DestinationCard({
         >
           {place.coverUrl ? (
             <img
-              src={place.coverUrl}
+              src={optimizeImageUrl(place.coverUrl, 600)}
+              onError={fallbackImageOnError(place.coverUrl)}
               alt={place.name}
               loading="lazy"
+              decoding="async"
               className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.065]"
             />
           ) : (
@@ -620,7 +623,13 @@ export default function ExplorePage() {
             <div className="absolute -right-14 top-[-40px] h-[480px] w-[480px] rounded-full border-[40px] border-white/[0.045]" />
             <div className="absolute right-[23%] top-[48px] h-[295px] w-[230px] -rotate-[10deg] overflow-hidden rounded-[25px] border-[7px] border-white/90 bg-[#A2D6DC] shadow-[0_25px_42px_rgba(0,0,0,0.24)]">
               {heroPlaces[0]?.coverUrl ? (
-                <img src={heroPlaces[0].coverUrl} alt="" className="h-full w-full object-cover" />
+                <img
+                  src={optimizeImageUrl(heroPlaces[0].coverUrl, 600)}
+                  onError={fallbackImageOnError(heroPlaces[0].coverUrl)}
+                  alt=""
+                  decoding="async"
+                  className="h-full w-full object-cover"
+                />
               ) : (
                 <div className="flex h-full items-center justify-center bg-[#9AC6CB]">
                   <Icon name="landscape" className="text-[65px] text-white" />
@@ -629,7 +638,13 @@ export default function ExplorePage() {
             </div>
             <div className="absolute right-[2%] top-[110px] h-[255px] w-[210px] rotate-[10deg] overflow-hidden rounded-[24px] border-[7px] border-white/90 bg-[#AACCB7] shadow-[0_25px_42px_rgba(0,0,0,0.25)]">
               {heroPlaces[1]?.coverUrl ? (
-                <img src={heroPlaces[1].coverUrl} alt="" className="h-full w-full object-cover" />
+                <img
+                  src={optimizeImageUrl(heroPlaces[1].coverUrl, 600)}
+                  onError={fallbackImageOnError(heroPlaces[1].coverUrl)}
+                  alt=""
+                  decoding="async"
+                  className="h-full w-full object-cover"
+                />
               ) : (
                 <div className="flex h-full items-center justify-center bg-[#B9DBC7]">
                   <Icon name="beach_access" className="text-[65px] text-white" />

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Icon } from '@/shared/components';
+import { fallbackImageOnError, optimizeImageUrl } from '@/shared/utils/image';
 import Pagination from '@/shared/components/Pagination';
 import { useClientAuth } from '@/client/auth/clientAuthContext';
 import { ClientApiError, errorMessage } from '@/client/api/http';
@@ -144,8 +145,11 @@ function ReviewCard({
               className="group relative h-[84px] w-[84px] shrink-0 overflow-hidden rounded-2xl bg-[#CEE7EA]"
             >
               <img
-                src={url}
+                src={optimizeImageUrl(url, 320)}
+                onError={fallbackImageOnError(url)}
                 alt=""
+                loading="lazy"
+                decoding="async"
                 className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
               />
             </button>
@@ -549,8 +553,10 @@ export default function PlaceDetailsPage() {
                 className="relative h-full w-full cursor-zoom-in overflow-hidden"
               >
                 <img
-                  src={activeImageUrl}
+                  src={optimizeImageUrl(activeImageUrl, 1200)}
+                  onError={fallbackImageOnError(activeImageUrl)}
                   alt={place.name}
+                  decoding="async"
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                 />
               </button>
@@ -652,7 +658,14 @@ export default function PlaceDetailsPage() {
                         : 'opacity-70 hover:opacity-100'
                     }`}
                   >
-                    <img src={url} alt="" className="h-full w-full object-cover" />
+                    <img
+                      src={optimizeImageUrl(url, 240)}
+                      onError={fallbackImageOnError(url)}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover"
+                    />
                   </button>
                 );
               })}

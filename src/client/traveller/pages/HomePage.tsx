@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '@/shared/components';
+import { fallbackImageOnError, optimizeImageUrl } from '@/shared/utils/image';
 import { useClientAuth } from '@/client/auth/clientAuthContext';
 import { ClientApiError } from '@/client/api/http';
 import { placesApi } from '@/client/api/placesApi';
@@ -80,8 +81,11 @@ function HeroCollage({ places }: { places: PlaceSummary[] }) {
           }`}
         >
           <img
-            src={place.coverUrl ?? ''}
+            src={optimizeImageUrl(place.coverUrl, 600)}
+            onError={fallbackImageOnError(place.coverUrl)}
             alt={place.name}
+            loading="lazy"
+            decoding="async"
             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
           <div className="absolute inset-0 bg-linear-to-t from-black/60 to-transparent" />
@@ -476,9 +480,11 @@ export default function HomePage() {
                     <div className="relative h-[150px] overflow-hidden bg-client-field">
                       {place.coverUrl ? (
                         <img
-                          src={place.coverUrl}
+                          src={optimizeImageUrl(place.coverUrl, 600)}
+                          onError={fallbackImageOnError(place.coverUrl)}
                           alt={place.name}
                           loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         />
                       ) : (

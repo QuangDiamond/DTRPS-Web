@@ -60,10 +60,18 @@ export default function LoginPage() {
       {ended && (
         <SessionEndedBanner
           reason={ended}
-          title={t(ended === 'idle' ? 'session.idleTitle' : 'session.expiredTitle')}
-          message={t(ended === 'idle' ? 'session.idleMessage' : 'session.expiredMessage', {
-            minutes: 30,
-          })}
+          title={
+            ended === 'replaced'
+              ? 'Tài khoản vừa đăng nhập ở thiết bị khác'
+              : t(ended === 'idle' ? 'session.idleTitle' : 'session.expiredTitle')
+          }
+          message={
+            ended === 'replaced'
+              ? 'Mỗi tài khoản quản trị chỉ hoạt động trên một thiết bị tại một thời điểm, nên phiên này đã tự động kết thúc.'
+              : t(ended === 'idle' ? 'session.idleMessage' : 'session.expiredMessage', {
+                  minutes: 30,
+                })
+          }
         />
       )}
 

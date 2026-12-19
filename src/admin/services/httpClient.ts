@@ -28,7 +28,7 @@ export interface RequestOptions {
 }
 
 /** Trả true khi đây là phiên đăng nhập vừa kết thúc (đã đăng xuất và chuyển về trang đăng nhập) */
-type UnauthorizedHandler = () => boolean;
+type UnauthorizedHandler = (reason: 'expired' | 'replaced') => boolean;
 
 let unauthorizedHandler: UnauthorizedHandler | null = null;
 
@@ -112,41 +112,36 @@ function refreshTokens(): Promise<boolean> {
  * Access token hết hạn (401) → tự làm mới bằng refresh token rồi gửi lại một lần.
  */
 
-export async function apiRequest<T>(
-  path: string,
-  options: RequestOptions = {},
-): Promise<T> {
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const response = await send(path, options);
 
-  if (
-    response.status !== 401 ||
-    options.silentUnauthorized ||
-    options.auth === false
-  ) {
+  if (response.status !== 401 || options.silentUnauthorized || options.auth === false) {
     return parseResponse<T>(response);
   }
 
-  if (await refreshTokens()) {
+  const body401 = await response
+    .clone()
+    .json()
+    .catch(() => null);
+  const replaced =
+    typeof body401 === 'object' &&
+    body401 !== null &&
+    'code' in body401 &&
+    (body401 as { code?: unknown }).code === 'SESSION_REPLACED';
+
+  if (!replaced && (await refreshTokens())) {
     const retried = await send(path, options);
     if (retried.status !== 401) return parseResponse<T>(retried);
   }
 
-  // Không làm mới được: phiên đã hết. Nhiều request cùng gặp 401 chỉ đăng xuất một lần, và các
-  // request đó không báo lỗi (tránh một loạt thông báo) vì trang sắp chuyển về đăng nhập,
-  // nơi có banner giải thích lý do.
-  if (unauthorizedHandler?.()) return new Promise<T>(() => {});
+  // Không làm mới được: phiên đã hết hoặc bị thiết bị khác thay thế. Nhiều request cùng gặp 401 chỉ
+  // đăng xuất một lần, không báo lỗi vì trang sắp chuyển về đăng nhập kèm banner giải thích lý do.
+  if (unauthorizedHandler?.(replaced ? 'replaced' : 'expired')) return new Promise<T>(() => {});
   return parseResponse<T>(response);
 }
 
-
 async function send(path: string, options: RequestOptions): Promise<Response> {
-  const {
-    method = 'GET',
-    body,
-    query,
-    signal,
-    auth = true,
-  } = options;
+  const { method = 'GET', body, query, signal, auth = true } = options;
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   signal?.addEventListener('abort', () => controller.abort(), { once: true });

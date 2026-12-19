@@ -24,6 +24,12 @@ import { referenceApi } from '@/client/api/referenceApi';
 import type { PlaceSummary } from '@/client/api/types';
 import { CLIENT_ROUTES, itineraryDayPath, liveMapPath } from '@/client/routePaths';
 import { useClientAuth } from '@/client/auth/clientAuthContext';
+import {
+  DAILY_TRAVEL_WARNING,
+  FAR_TRAVEL_MINUTES,
+  hasTimeSlot,
+  summarizeDayTravel,
+} from '@/client/traveller/dayTravel';
 import DailyItineraryMap from '@/client/traveller/components/DailyItineraryMap';
 
 import type { GoongVehicle } from '@/client/api/tripFlowApi';
@@ -41,9 +47,6 @@ import { weatherIconName } from '@/client/weather/weatherIcons';
 
 /** Thời gian chờ trước khi tự hiện modal đánh giá chuyến đi */
 const FEEDBACK_PROMPT_DELAY_MS = 1_000;
-// Đồng bộ với ngưỡng cảnh báo của Backend.
-const FAR_TRAVEL_MINUTES = 60;
-const DAILY_TRAVEL_WARNING = 120;
 // Danh sách địa điểm nổi bật cạnh tên chuyến đi — cố định tối đa 5 địa điểm.
 const MAX_PLACE_HIGHLIGHTS = 5;
 
@@ -171,10 +174,10 @@ function SummaryCard({ icon, label, value }: { icon: string; label: string; valu
 }
 
 function BudgetCard({
-  total,
-  budget,
-  currency,
-}: {
+                      total,
+                      budget,
+                      currency,
+                    }: {
   total: number;
   budget: number | null | undefined;
   currency: string;
@@ -244,15 +247,15 @@ function DayCard({
                    vehicle,
                    gps,
                    dailyForecast,
-  hourlyForecast,
-  dayExecutionStatus,
-  starting,
-  canStart,
-  startLocked,
-  onStart,
-  onEdit,
-  onAdd,
-}: {
+                   hourlyForecast,
+                   dayExecutionStatus,
+                   starting,
+                   canStart,
+                   startLocked,
+                   onStart,
+                   onEdit,
+                   onAdd,
+                 }: {
   day: ItineraryOverviewDay;
   planId: number;
   currency: string;
@@ -271,33 +274,15 @@ function DayCard({
   const todayForecast = dailyForecast?.find((item) => item.date === day.visitDate) ?? null;
   const todayHours = (hourlyForecast ?? []).filter((item) => item.date === day.visitDate);
   const activities = [...day.activities].sort((a, b) => a.itemOrder - b.itemOrder);
-  const totalTravelMinutes = activities.reduce(
-    (sum, activity) =>
-      sum + (activity.travelTimeMinutes ?? 0),
-    0,
-  );
-
-  const travelLegs = activities.slice(1);
-
-  const hasCompleteDistance = travelLegs.every(
-    (activity) => activity.travelDistanceMeters != null,
-  );
-
-  const totalTravelDistanceMeters = travelLegs.reduce(
-    (sum, activity) =>
-      sum + (activity.travelDistanceMeters ?? 0),
-    0,
-  );
-
-  const longTravelCount = activities.filter(
-    (activity) =>
-      (activity.travelTimeMinutes ?? 0) > FAR_TRAVEL_MINUTES,
-  ).length;
-
-  const unscheduledCount = activities.filter(
-    (activity) =>
-      !activity.startTime || !activity.endTime,
-  ).length;
+  const {
+    scheduled,
+    totalTravelMinutes,
+    totalTravelDistanceMeters,
+    legCount,
+    knownLegCount,
+    longTravelCount,
+    unscheduledCount,
+  } = useMemo(() => summarizeDayTravel(day.activities), [day.activities]);
 
   const hasDailyWarning =
     totalTravelMinutes > DAILY_TRAVEL_WARNING ||
@@ -325,33 +310,25 @@ function DayCard({
               {day.title || `Ngày ${day.dayNumber}`}
             </h3>
             <p className="mt-1 text-xs text-[#61757A]">
-              {formatDate(day.visitDate)} · {activities.length} hoạt động
+              {formatDate(day.visitDate)} · {scheduled.length} điểm đã xếp giờ
+              {unscheduledCount > 0 && ` · ${unscheduledCount} điểm chờ`}
             </p>
 
-            <p
-              className={`mt-1 flex items-center gap-1 text-xs font-semibold ${
-                totalTravelMinutes > DAILY_TRAVEL_WARNING
-                  ? 'text-amber-700'
-                  : 'text-[#0891B2]'
-              }`}
-            >
-              <Icon
-                name="directions_car"
-                className="text-[16px]"
-              />
-
-              Di chuyển dự kiến:{' '}
-              {formatTravelDuration(totalTravelMinutes)}
-
-              {hasCompleteDistance && travelLegs.length > 0 && (
-                <>
-                  {' · '}
-                  {formatTravelDistance(totalTravelDistanceMeters)}
-                </>
-              )}
-
-            </p>
-
+            {legCount > 0 && (
+              <p
+                className={`mt-1 flex flex-wrap items-center gap-1 text-xs font-semibold ${
+                  totalTravelMinutes > DAILY_TRAVEL_WARNING ? 'text-amber-700' : 'text-[#0891B2]'
+                }`}
+              >
+                <Icon name="directions_car" className="text-[16px]" />
+                {knownLegCount === 0
+                  ? 'Chưa đủ dữ liệu để tính thời gian di chuyển'
+                  : knownLegCount < legCount
+                    ? `Đã tính ${formatTravelDuration(totalTravelMinutes)} cho ${knownLegCount}/${legCount} chặng`
+                    : `Di chuyển dự kiến ${formatTravelDuration(totalTravelMinutes)}`}
+                {totalTravelDistanceMeters != null && ` · ${formatTravelDistance(totalTravelDistanceMeters)}`}
+              </p>
+            )}
           </div>
         </div>
         <div className="text-right">
@@ -398,7 +375,7 @@ function DayCard({
                 {!day.notes &&
                   totalTravelMinutes > DAILY_TRAVEL_WARNING && (
                     <p>
-                      Tổng thời gian di chuyển dự kiến là{' '}
+                      {knownLegCount < legCount ? 'Thời gian di chuyển ít nhất ' : 'Tổng thời gian di chuyển dự kiến là '}
                       <strong>
                         {formatTravelDuration(totalTravelMinutes)}
                       </strong>
@@ -447,79 +424,79 @@ function DayCard({
         <div className="grid items-start gap-4 p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_minmax(300px,42%)]">
 
           <ol className="order-2 min-w-0 xl:order-1">
-          {activities.map((activity, index) => (
-            <li
-              key={activity.itemId}
-              id={`itinerary-activity-${activity.itemId}`}
-              className="group/step relative flex scroll-mt-28 gap-3 pb-5 last:pb-0 sm:gap-4"
-            >
-              {index < activities.length - 1 && (
-                <span
-                  aria-hidden="true"
-                  className="absolute bottom-0 left-[15px] top-8 w-px bg-[#D3E8EA]"
-                />
-              )}
-              {/* Chấm số thứ tự nổi bật & phóng nhẹ khi di chuột vào thẻ hoạt động */}
-              <span className="relative z-[1] mt-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#CCE4E6] bg-[#ECF7F9] text-xs font-extrabold text-[#0891B2] ring-4 ring-white transition-all duration-200 group-hover/step:scale-110 group-hover/step:border-[#0E7490] group-hover/step:bg-[#0E7490] group-hover/step:text-white">
+            {activities.map((activity, index) => (
+              <li
+                key={activity.itemId}
+                id={`itinerary-activity-${activity.itemId}`}
+                className="group/step relative flex scroll-mt-28 gap-3 pb-5 last:pb-0 sm:gap-4"
+              >
+                {index < activities.length - 1 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute bottom-0 left-[15px] top-8 w-px bg-[#D3E8EA]"
+                  />
+                )}
+                {/* Chấm số thứ tự nổi bật & phóng nhẹ khi di chuột vào thẻ hoạt động */}
+                <span className="relative z-[1] mt-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#CCE4E6] bg-[#ECF7F9] text-xs font-extrabold text-[#0891B2] ring-4 ring-white transition-all duration-200 group-hover/step:scale-110 group-hover/step:border-[#0E7490] group-hover/step:bg-[#0E7490] group-hover/step:text-white">
                 {index + 1}
               </span>
-              <div className="min-w-0 flex-1">
-                {activity.travelTimeMinutes != null &&
-                  activity.travelTimeMinutes > 0 && (
-                    <div
-                      className={`mb-3 flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 text-xs ${
-                        activity.travelTimeMinutes > FAR_TRAVEL_MINUTES
-                          ? 'border border-amber-200 bg-amber-50 text-amber-800'
-                          : 'text-[#61757A]'
-                      }`}
-                    >
-                      <Icon
-                        name={
+                <div className="min-w-0 flex-1">
+                  {hasTimeSlot(activity) && activity.travelTimeMinutes != null &&
+                    activity.travelTimeMinutes > 0 && (
+                      <div
+                        className={`mb-3 flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 text-xs ${
                           activity.travelTimeMinutes > FAR_TRAVEL_MINUTES
-                            ? 'warning'
-                            : 'directions_car'
-                        }
-                        className={`text-[18px] ${
-                          activity.travelTimeMinutes > FAR_TRAVEL_MINUTES
-                            ? 'text-amber-600'
-                            : 'text-[#0891B2]'
+                            ? 'border border-amber-200 bg-amber-50 text-amber-800'
+                            : 'text-[#61757A]'
                         }`}
-                      />
+                      >
+                        <Icon
+                          name={
+                            activity.travelTimeMinutes > FAR_TRAVEL_MINUTES
+                              ? 'warning'
+                              : 'directions_car'
+                          }
+                          className={`text-[18px] ${
+                            activity.travelTimeMinutes > FAR_TRAVEL_MINUTES
+                              ? 'text-amber-600'
+                              : 'text-[#0891B2]'
+                          }`}
+                        />
 
-                      <span>
+                        <span>
   Di chuyển dự kiến ·{' '}
 
-                        <strong>
+                          <strong>
     {formatTravelDuration(activity.travelTimeMinutes)}
   </strong>
 
-                        {activity.travelDistanceMeters != null && (
-                          <>
-                            {' · '}
-                            <strong>
-                              {formatTravelDistance(
-                                activity.travelDistanceMeters
-                              )}
-                            </strong>
-                          </>
-                        )}
+                          {activity.travelDistanceMeters != null && (
+                            <>
+                              {' · '}
+                              <strong>
+                                {formatTravelDistance(
+                                  activity.travelDistanceMeters
+                                )}
+                              </strong>
+                            </>
+                          )}
 
-                        {activity.transportModeName
-                          ? ` · ${activity.transportModeName}`
-                          : ''}
+                          {activity.transportModeName
+                            ? ` · ${activity.transportModeName}`
+                            : ''}
 </span>
 
-                      {activity.travelTimeMinutes > FAR_TRAVEL_MINUTES && (
-                        <span className="rounded-md bg-amber-100 px-2 py-1 font-bold text-amber-800">
+                        {activity.travelTimeMinutes > FAR_TRAVEL_MINUTES && (
+                          <span className="rounded-md bg-amber-100 px-2 py-1 font-bold text-amber-800">
           Chặng di chuyển dài
         </span>
-                      )}
-                    </div>
-                  )}
-                {/* Thẻ hoạt động có hiệu ứng nâng nhẹ + ảnh địa điểm zoom mượt khi hover */}
-                <div className="rounded-2xl border border-[#E5EDED] bg-[#FCFDFD] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#9FD4DB] hover:bg-white hover:shadow-[0_10px_24px_rgba(8,47,73,0.07)] sm:p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
+                        )}
+                      </div>
+                    )}
+                  {/* Thẻ hoạt động có hiệu ứng nâng nhẹ + ảnh địa điểm zoom mượt khi hover */}
+                  <div className="rounded-2xl border border-[#E5EDED] bg-[#FCFDFD] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#9FD4DB] hover:bg-white hover:shadow-[0_10px_24px_rgba(8,47,73,0.07)] sm:p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold tabular-nums ${
                           !activity.startTime || !activity.endTime
@@ -541,118 +518,125 @@ function DayCard({
                           : 'Chưa có khung giờ phù hợp'}
 </span>
 
-                      {(() => {
-                        const hourForecast = findHourlyForecast(todayHours, activity.startTime);
-                        if (!hourForecast) return null;
-                        return (
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-[#F4FBFB] px-2.5 py-1.5 text-xs font-bold text-[#0E7490]">
+                        {(() => {
+                          const hourForecast = findHourlyForecast(todayHours, activity.startTime);
+                          if (!hourForecast) return null;
+                          return (
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-[#F4FBFB] px-2.5 py-1.5 text-xs font-bold text-[#0E7490]">
                             <Icon
                               name={weatherIconName(hourForecast.weatherCode)}
                               filled
                               className="text-[16px] text-[#3B6FD8]"
                             />
-                            {hourForecast.temperature !== null
-                              ? `${Math.round(hourForecast.temperature)}°`
-                              : '--'}
+                              {hourForecast.temperature !== null
+                                ? `${Math.round(hourForecast.temperature)}°`
+                                : '--'}
                           </span>
-                        );
-                      })()}
-                    </div>
-                    <span className="text-xs font-bold text-[#163142]">
+                          );
+                        })()}
+                      </div>
+                      <span className="text-xs font-bold text-[#163142]">
                       {formatMoney(activity.estimatedCost, currency)}
                     </span>
-                  </div>
-                  <div className="mt-3 flex items-start gap-3.5">
-                    {/* Ảnh thumbnail địa điểm bo góc kèm hiệu ứng phóng nhẹ khi hover thẻ */}
-                    <div className="h-[68px] w-[68px] shrink-0 overflow-hidden rounded-xl border border-[#E2EAEA] bg-[#E8F5F7]">
-                      {activity.imageUrl ? (
-                        <img
-                          src={activity.imageUrl}
-                          alt={activity.placeName}
-                          loading="lazy"
-                          className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover/step:scale-108"
-                        />
-                      ) : (
-                        <span className="flex h-full w-full items-center justify-center text-[#0891B2]">
+                    </div>
+                    <div className="mt-3 flex items-start gap-3.5">
+                      {/* Ảnh thumbnail địa điểm bo góc kèm hiệu ứng phóng nhẹ khi hover thẻ */}
+                      <div className="h-[68px] w-[68px] shrink-0 overflow-hidden rounded-xl border border-[#E2EAEA] bg-[#E8F5F7]">
+                        {activity.imageUrl ? (
+                          <img
+                            src={activity.imageUrl}
+                            alt={activity.placeName}
+                            loading="lazy"
+                            className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover/step:scale-108"
+                          />
+                        ) : (
+                          <span className="flex h-full w-full items-center justify-center text-[#0891B2]">
                           <Icon name="place" className="text-[28px]" />
                         </span>
-                      )}
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h4 className="break-words text-base font-extrabold leading-snug tracking-tight text-[#163142] transition-colors group-hover/step:text-[#0E7490] sm:text-lg">
+                          {activity.placeName}
+                        </h4>
+                        {activity.placeAddress && (
+                          <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-5 text-[#61757A]">
+                            <Icon
+                              name="location_on"
+                              className="mt-0.5 shrink-0 text-[16px] text-[#0891B2]"
+                            />
+                            <span>{activity.placeAddress}</span>
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <h4 className="break-words text-base font-extrabold leading-snug tracking-tight text-[#163142] transition-colors group-hover/step:text-[#0E7490] sm:text-lg">
-                        {activity.placeName}
-                      </h4>
-                      {activity.placeAddress && (
-                        <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-5 text-[#61757A]">
-                          <Icon
-                            name="location_on"
-                            className="mt-0.5 shrink-0 text-[16px] text-[#0891B2]"
-                          />
-                          <span>{activity.placeAddress}</span>
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  {activity.notes && (
-                    <div
-                      className={`mt-3 flex items-start gap-2 rounded-xl p-3 text-xs leading-5 ${
-                        activity.notes.includes('[Cảnh báo lịch trình]')
-                          ? 'border border-amber-200 bg-amber-50 text-amber-800'
-                          : 'bg-[#F0F5F5] text-[#506775]'
-                      }`}
-                    >
-                      <Icon
-                        name={
+                    {activity.notes && (
+                      <div
+                        className={`mt-3 flex items-start gap-2 rounded-xl p-3 text-xs leading-5 ${
                           activity.notes.includes('[Cảnh báo lịch trình]')
-                            ? 'warning'
-                            : 'info'
-                        }
-                        className="mt-0.5 shrink-0 text-[18px]"
-                      />
+                            ? 'border border-amber-200 bg-amber-50 text-amber-800'
+                            : 'bg-[#F0F5F5] text-[#506775]'
+                        }`}
+                      >
+                        <Icon
+                          name={
+                            activity.notes.includes('[Cảnh báo lịch trình]')
+                              ? 'warning'
+                              : 'info'
+                          }
+                          className="mt-0.5 shrink-0 text-[18px]"
+                        />
 
-                      <p className="whitespace-pre-line">
-                        {activity.notes
-                          .replace('[Cảnh báo lịch trình]', '')
-                          .trim()}
-                      </p>
-                    </div>
-                  )}
-                  {onEdit && activity.status === 'PLANNED' && (
-                    <div className="mt-4 flex flex-wrap gap-2 border-t border-[#E5EDED] pt-3">
-                      {(
-                        [
-                          { mode: 'time', icon: 'schedule', label: 'Đổi giờ' },
-                          { mode: 'replace', icon: 'edit_location_alt', label: 'Thay địa điểm' },
-                          { mode: 'swap', icon: 'swap_horiz', label: 'Hoán đổi' },
-                        ] as const
-                      ).map((action) => (
-                        <button
-                          key={action.mode}
-                          type="button"
-                          onClick={() => onEdit(activity, action.mode)}
-                          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#DBE8EA] bg-white px-3 py-2 text-xs font-semibold text-[#0E7490] transition-all duration-150 hover:border-[#0891B2] hover:bg-[#E9F6F8] active:scale-95 focus-visible:outline-2 focus-visible:outline-[#0891B2]"
-                        >
-                          <Icon name={action.icon} className="text-[17px]" />
-                          {action.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                        <p className="whitespace-pre-line">
+                          {activity.notes
+                            .replace('[Cảnh báo lịch trình]', '')
+                            .trim()}
+                        </p>
+                      </div>
+                    )}
+                    {onEdit && activity.status === 'PLANNED' && (
+                      <div className="mt-4 flex flex-wrap gap-2 border-t border-[#E5EDED] pt-3">
+                        {(
+                          [
+                            { mode: 'time', icon: 'schedule', label: 'Đổi giờ' },
+                            { mode: 'replace', icon: 'edit_location_alt', label: 'Thay địa điểm' },
+                            { mode: 'swap', icon: 'swap_horiz', label: 'Hoán đổi' },
+                          ] as const
+                        ).map((action) => (
+                          <button
+                            key={action.mode}
+                            type="button"
+                            onClick={() => onEdit(activity, action.mode)}
+                            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#DBE8EA] bg-white px-3 py-2 text-xs font-semibold text-[#0E7490] transition-all duration-150 hover:border-[#0891B2] hover:bg-[#E9F6F8] active:scale-95 focus-visible:outline-2 focus-visible:outline-[#0891B2]"
+                          >
+                            <Icon name={action.icon} className="text-[17px]" />
+                            {action.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            </li>
-          ))}
+              </li>
+            ))}
           </ol>
 
           {/* Bản đồ riêng của từng ngày */}
           {/* Bản đồ riêng của từng ngày - trượt theo khi cuộn */}
           <div className="order-1 min-w-0 self-start xl:sticky xl:top-24 xl:order-2">
-            <DailyItineraryMap
-              dayNumber={day.dayNumber}
-              activities={day.activities}
-              vehicle={vehicle}
-              gps={gps}
-            />
+            {unscheduledCount > 0 && (
+              <p className="mb-2 text-xs text-[#61757A]">
+                Tuyến trên bản đồ chỉ gồm những điểm đã xếp giờ.
+              </p>
+            )}
+            {scheduled.length > 0 && (
+              <DailyItineraryMap
+                dayNumber={day.dayNumber}
+                activities={scheduled}
+                vehicle={vehicle}
+                gps={gps}
+              />
+            )}
           </div>
 
         </div>
@@ -726,12 +710,12 @@ function DayCard({
 
 /** Modal thêm địa điểm trực tiếp vào một ngày trong lịch trình (gọi POST /api/itinerary-days/{dayId}/items). */
 function AddActivityModal({
-  overview,
-  day,
-  provinceCodes,
-  onClose,
-  onSaved,
-}: {
+                            overview,
+                            day,
+                            provinceCodes,
+                            onClose,
+                            onSaved,
+                          }: {
   overview: ItineraryOverview;
   day: ItineraryOverviewDay;
   provinceCodes: string[] | undefined;
@@ -1055,14 +1039,14 @@ function AddActivityModal({
 type EditMode = 'time' | 'replace' | 'swap';
 
 function EditActivityModal({
-  overview,
-  activity,
-  day,
-  initialMode,
-  provinceCodes,
-  onClose,
-  onSaved,
-}: {
+                             overview,
+                             activity,
+                             day,
+                             initialMode,
+                             provinceCodes,
+                             onClose,
+                             onSaved,
+                           }: {
   overview: ItineraryOverview;
   activity: ItineraryActivity;
   day: ItineraryOverviewDay;
@@ -1198,10 +1182,10 @@ function EditActivityModal({
             ...(mode === 'swap'
               ? { swapWithItemId: swapTarget!.activity.itemId }
               : {
-                  startTime: start + ':00',
-                  endTime: end + ':00',
-                  ...(mode === 'replace' ? { placeId: replacement!.id } : {}),
-                }),
+                startTime: start + ':00',
+                endTime: end + ':00',
+                ...(mode === 'replace' ? { placeId: replacement!.id } : {}),
+              }),
           },
         },
       );
@@ -1311,8 +1295,8 @@ function EditActivityModal({
               )}
               {provinceOptions.length > 1 && (
                 <select aria-label="Tỉnh/thành thay địa điểm" value={province ?? ''}
-                  className="mt-2 w-full rounded-xl border border-[#DBE7E9] bg-white p-2 text-sm"
-                  onChange={(event) => { setProvince(event.target.value); setReplacement(null); }}>
+                        className="mt-2 w-full rounded-xl border border-[#DBE7E9] bg-white p-2 text-sm"
+                        onChange={(event) => { setProvince(event.target.value); setReplacement(null); }}>
                   {provinceOptions.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
                 </select>
               )}
@@ -1866,31 +1850,12 @@ export default function ItineraryOverviewPage() {
     [days],
   );
   const itineraryIssues = useMemo(() => {
-    const activities = days.flatMap(
-      (day) => day.activities,
-    );
+    const summaries = days.map((day) => summarizeDayTravel(day.activities));
 
     return {
-      longLegs: activities.filter(
-        (activity) =>
-          (activity.travelTimeMinutes ?? 0) >
-          FAR_TRAVEL_MINUTES,
-      ).length,
-
-      unscheduled: activities.filter(
-        (activity) =>
-          !activity.startTime || !activity.endTime,
-      ).length,
-
-      heavyTravelDays: days.filter(
-        (day) =>
-          day.activities.reduce(
-            (sum, activity) =>
-              sum + (activity.travelTimeMinutes ?? 0),
-            0,
-          ) > DAILY_TRAVEL_WARNING,
-      ).length,
-
+      longLegs: summaries.reduce((sum, day) => sum + day.longTravelCount, 0),
+      unscheduled: summaries.reduce((sum, day) => sum + day.unscheduledCount, 0),
+      heavyTravelDays: summaries.filter((day) => day.totalTravelMinutes > DAILY_TRAVEL_WARNING).length,
       warningDays: days.filter(
         (day) =>
           Boolean(day.notes) ||

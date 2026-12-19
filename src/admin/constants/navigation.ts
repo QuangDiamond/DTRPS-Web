@@ -112,6 +112,46 @@ NAV_ITEMS.forEach((item) => localizeField(item, 'label', `nav.${item.id}`));
 /** Menu Sidebar — nhãn đổi theo ngôn ngữ đang chọn */
 export const ADMIN_NAV_ITEMS: NavItem[] = NAV_ITEMS;
 
+export interface AdminNavGroup {
+  id: string;
+  title: string;
+  items: NavItem[];
+}
+
+const byId = (ids: string[]): NavItem[] =>
+  ids
+    .map((id) => NAV_ITEMS.find((item) => item.id === id))
+    .filter((item): item is NavItem & { id: string } => Boolean(item));
+
+/** Nhóm menu Sidebar theo luồng nghiệp vụ quản trị */
+export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
+  {
+    id: 'overview',
+    title: 'Tổng quan',
+    items: byId(['dashboard', 'reports']),
+  },
+  {
+    id: 'accounts',
+    title: 'Tài khoản',
+    items: byId(['users', 'partners']),
+  },
+  {
+    id: 'places',
+    title: 'Kho địa điểm',
+    items: byId(['listings', 'pois', 'placeCategories']),
+  },
+  {
+    id: 'operations',
+    title: 'Vận hành & Quảng cáo',
+    items: byId(['trips', 'reviews', 'payments']),
+  },
+  {
+    id: 'system',
+    title: 'Hệ thống',
+    items: byId(['notifications', 'settings']),
+  },
+];
+
 /** Breadcrumb gốc dùng chung cho mọi trang admin */
 export const ADMIN_ROOT_CRUMB: BreadcrumbItem = {
   get label() {

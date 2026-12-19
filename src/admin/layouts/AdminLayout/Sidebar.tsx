@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '@/shared/components';
 import BrandMark from '@/shared/components/BrandMark';
-import { ADMIN_NAV_ITEMS } from '@/admin/constants/navigation';
+import { ADMIN_NAV_GROUPS } from '@/admin/constants/navigation';
 import { ROUTES } from '@/admin/constants/routes';
 import {
   useAuth,
@@ -31,11 +32,16 @@ export default function Sidebar() {
     reportedReviews,
     paymentIssues,
   };
-  const isProfileActive = useLocation().pathname === ROUTES.PROFILE;
+  const { pathname } = useLocation();
+  const isProfileActive = pathname === ROUTES.PROFILE;
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { admin, logout } = useAuth();
   const { showToast } = useToast();
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+
+  const toggleGroup = (groupId: string) =>
+    setCollapsedGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
 
   const handleLogout = () => {
     logout();
@@ -51,43 +57,105 @@ export default function Sidebar() {
           <BrandMark tone="dark" size="sm" subtitle="VIETNAM TRAVEL ADMIN" />
         </div>
 
-        <div className="px-space-md py-space-sm">
-          <div className="px-space-sm py-space-xs font-label-sm text-label-sm font-semibold tracking-wider text-white/45 uppercase">
-            {t('nav.section')}
-          </div>
-        </div>
-
-        {/* Menu */}
-        <nav className="flex-1 space-y-1 px-space-md">
-          {ADMIN_NAV_ITEMS.map((item) => {
-            const badgeCount = item.badge ? badgeCounts[item.badge.source] : 0;
+        {/* Menu phân nhóm theo nghiệp vụ (có thể thu gọn/mở rộng mượt) */}
+        <nav className="flex-1 space-y-3 px-space-md py-space-md">
+          {ADMIN_NAV_GROUPS.map((group, groupIndex) => {
+            const isCollapsed = Boolean(collapsedGroups[group.id]);
+            const groupBadgeTotal = group.items.reduce(
+              (sum, item) => sum + (item.badge ? badgeCounts[item.badge.source] : 0),
+              0,
+            );
+            const hasActiveChild = group.items.some(
+              (item) => pathname === item.path || pathname.startsWith(`${item.path}/`),
+            );
             return (
-              <NavLink
-                key={item.path}
-                to={item.path}
-                className={({ isActive }) =>
-                  `group relative flex items-center justify-between rounded-xl px-space-md py-2.5 transition-all duration-150 ${
-                    isActive
-                      ? 'bg-white/12 font-semibold text-white shadow-sm before:absolute before:top-2 before:bottom-2 before:left-0 before:w-1 before:rounded-full before:bg-[#5EEAD4]'
-                      : 'text-white/70 hover:bg-white/8 hover:text-white'
-                  }`
-                }
+              <div
+                key={group.id}
+                style={{ animationDelay: `${groupIndex * 45}ms` }}
+                className={`animate-[fadeIn_240ms_ease-out_both] ${
+                  groupIndex > 0 ? 'border-t border-white/8 pt-3' : ''
+                }`}
               >
-                <div className="flex items-center gap-3">
-                  <Icon
-                    name={item.icon}
-                    className="text-[20px] transition-transform duration-150 group-hover:translate-x-0.5"
-                  />
-                  <span className="font-label-md text-label-md">{item.label}</span>
-                </div>
-                {item.badge && badgeCount ? (
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.id)}
+                  aria-expanded={!isCollapsed}
+                  className="group mb-1 flex w-full items-center justify-between rounded-lg px-space-sm py-1 text-left transition-colors hover:bg-white/6"
+                >
                   <span
-                    className={`animate-pulse rounded-full px-2 py-0.5 font-label-sm text-label-sm font-semibold ${BADGE_TONE_CLASSES[item.badge.tone]}`}
+                    className={`font-label-sm text-[11px] font-bold tracking-[0.08em] uppercase transition-colors ${
+                      hasActiveChild && isCollapsed
+                        ? 'text-[#5EEAD4]'
+                        : 'text-white/45 group-hover:text-white/75'
+                    }`}
                   >
-                    {badgeCount}
+                    {group.title}
                   </span>
-                ) : null}
-              </NavLink>
+                  <span className="flex items-center gap-1.5">
+                    {isCollapsed && groupBadgeTotal > 0 ? (
+                      <span className="rounded-full bg-tertiary-fixed px-1.5 py-0.5 text-[10px] font-bold text-on-tertiary-fixed">
+                        {groupBadgeTotal}
+                      </span>
+                    ) : null}
+                    <Icon
+                      name="expand_more"
+                      className={`text-[16px] text-white/40 transition-transform duration-200 group-hover:text-white/75 ${
+                        isCollapsed ? '-rotate-90' : 'rotate-0'
+                      }`}
+                    />
+                  </span>
+                </button>
+
+                <div
+                  className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+                    isCollapsed ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100'
+                  }`}
+                >
+                  <div className="space-y-1 overflow-hidden">
+                    {group.items.map((item) => {
+                      const badgeCount = item.badge ? badgeCounts[item.badge.source] : 0;
+                      return (
+                        <NavLink
+                          key={item.path}
+                          to={item.path}
+                          className={({ isActive }) =>
+                            `group relative flex items-center justify-between rounded-xl px-space-md py-2.5 transition-all duration-150 active:scale-[0.98] ${
+                              isActive
+                                ? 'bg-white/12 font-semibold text-white shadow-sm before:absolute before:top-2 before:bottom-2 before:left-0 before:w-1 before:rounded-full before:bg-[#5EEAD4] before:shadow-[0_0_10px_rgba(94,234,212,0.75)]'
+                                : 'text-white/72 hover:bg-white/8 hover:text-white'
+                            }`
+                          }
+                        >
+                          {({ isActive }) => (
+                            <>
+                              <div className="flex items-center gap-3">
+                                <Icon
+                                  name={item.icon}
+                                  className={`text-[20px] transition-all duration-150 ${
+                                    isActive
+                                      ? 'text-[#5EEAD4]'
+                                      : 'group-hover:scale-110 group-hover:text-[#5EEAD4]'
+                                  }`}
+                                />
+                                <span className="font-label-md text-label-md transition-transform duration-150 group-hover:translate-x-0.5">
+                                  {item.label}
+                                </span>
+                              </div>
+                              {item.badge && badgeCount ? (
+                                <span
+                                  className={`animate-pulse rounded-full px-2 py-0.5 font-label-sm text-label-sm font-semibold ${BADGE_TONE_CLASSES[item.badge.tone]}`}
+                                >
+                                  {badgeCount}
+                                </span>
+                              ) : null}
+                            </>
+                          )}
+                        </NavLink>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
             );
           })}
         </nav>

@@ -6,6 +6,7 @@ import {
   FilterSelect,
   Icon,
   type LightboxPhoto,
+  Modal,
   Pagination,
   PhotoLightbox,
 } from '@/shared/components';
@@ -42,6 +43,8 @@ export default function AdvertisementsTab({
   const [status, setStatus] = useState('all');
   const [page, setPage] = useState(1);
   const [modal, setModal] = useState<ModalAction | null>(null);
+  const [inspecting, setInspecting] = useState<AdminAdvertisement | null>(null);
+  const [previewMode, setPreviewMode] = useState<'card' | 'raw'>('card');
   const [approvingId, setApprovingId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [lightbox, setLightbox] = useState<{ photos: LightboxPhoto[]; index: number } | null>(null);
@@ -81,6 +84,7 @@ export default function AdvertisementsTab({
     try {
       await adAdminService.approveAd(ad.id);
       showToast(t('adAdmin.advertisements.approved'));
+      setInspecting((current) => (current?.id === ad.id ? null : current));
       onChanged();
     } catch (failure) {
       showToast(getErrorMessage(failure), 'error');
@@ -105,6 +109,7 @@ export default function AdvertisementsTab({
         showToast(t('adAdmin.advertisements.changed'));
       }
       setModal(null);
+      setInspecting(null);
       onChanged();
     } catch (failure) {
       showToast(getErrorMessage(failure), 'error');
@@ -113,7 +118,12 @@ export default function AdvertisementsTab({
     }
   };
 
-  const openPreview = (ad: AdminAdvertisement) => {
+  const openInspect = (ad: AdminAdvertisement) => {
+    setPreviewMode('card');
+    setInspecting(ad);
+  };
+
+  const openLightbox = (ad: AdminAdvertisement, startIndex = 0) => {
     const photos: LightboxPhoto[] = [];
     if (ad.bannerUrl) {
       photos.push({ url: ad.bannerUrl, primary: true });
@@ -122,7 +132,7 @@ export default function AdvertisementsTab({
       photos.push({ url: ad.coverUrl, primary: !ad.bannerUrl });
     }
     if (photos.length > 0) {
-      setLightbox({ photos, index: 0 });
+      setLightbox({ photos, index: Math.min(startIndex, photos.length - 1) });
     }
   };
 
@@ -189,7 +199,8 @@ export default function AdvertisementsTab({
                     {thumb ? (
                       <button
                         type="button"
-                        onClick={() => openPreview(ad)}
+                        onClick={() => openInspect(ad)}
+                        title="Xem chi tiết & banner quảng cáo"
                         className="group relative overflow-hidden rounded-lg border border-outline-variant/40"
                       >
                         <img
@@ -197,6 +208,9 @@ export default function AdvertisementsTab({
                           alt={ad.placeName}
                           className="h-12 w-20 object-cover transition-transform group-hover:scale-105"
                         />
+                        <span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
+                          <Icon name="zoom_in" className="text-[18px] text-white" />
+                        </span>
                       </button>
                     ) : (
                       <span className="flex h-12 w-20 items-center justify-center rounded-lg bg-surface-container text-on-surface-variant">
@@ -247,49 +261,318 @@ export default function AdvertisementsTab({
                   )}
                 </td>
                 <td className="px-4 py-3 text-right">
-                  {ad.status === 'PENDING' && (
-                    <div className="inline-flex items-center justify-end gap-1.5">
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        icon="check_circle"
-                        loading={approvingId === ad.id}
-                        disabled={approvingId !== null}
-                        onClick={() => void approve(ad)}
-                      >
-                        {t('adAdmin.advertisements.approve')}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        icon="cancel"
-                        disabled={approvingId === ad.id}
-                        onClick={() => setModal({ type: 'reject', ad })}
-                      >
-                        {t('adAdmin.advertisements.reject')}
-                      </Button>
-                    </div>
-                  )}
-                  {(ad.status === 'PUBLISHED' || ad.status === 'SUSPENDED') && (
+                  <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                     <Button
                       size="sm"
                       variant="ghost"
-                      icon={ad.status === 'PUBLISHED' ? 'visibility_off' : 'visibility'}
-                      onClick={() => setModal({ type: 'status', ad })}
+                      icon="preview"
+                      onClick={() => openInspect(ad)}
                     >
-                      {t(
-                        ad.status === 'PUBLISHED'
-                          ? 'adAdmin.advertisements.suspend'
-                          : 'adAdmin.advertisements.restore',
-                      )}
+                      Xem
                     </Button>
-                  )}
+                    {ad.status === 'PENDING' && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          icon="check_circle"
+                          loading={approvingId === ad.id}
+                          disabled={approvingId !== null}
+                          onClick={() => void approve(ad)}
+                        >
+                          {t('adAdmin.advertisements.approve')}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          icon="cancel"
+                          disabled={approvingId === ad.id}
+                          onClick={() => setModal({ type: 'reject', ad })}
+                        >
+                          {t('adAdmin.advertisements.reject')}
+                        </Button>
+                      </>
+                    )}
+                    {(ad.status === 'PUBLISHED' || ad.status === 'SUSPENDED') && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={ad.status === 'PUBLISHED' ? 'visibility_off' : 'visibility'}
+                        onClick={() => setModal({ type: 'status', ad })}
+                      >
+                        {t(
+                          ad.status === 'PUBLISHED'
+                            ? 'adAdmin.advertisements.suspend'
+                            : 'adAdmin.advertisements.restore',
+                        )}
+                      </Button>
+                    )}
+                  </div>
                 </td>
               </tr>
             );
           })}
         </tbody>
       </TableCard>
+
+      {inspecting && !modal && (
+        <Modal
+          size="lg"
+          title="Chi tiết & kiểm duyệt quảng cáo"
+          description={`${inspecting.placeName} · ${inspecting.businessName}`}
+          onClose={() => setInspecting(null)}
+          footer={
+            <>
+              <Button variant="neutral" onClick={() => setInspecting(null)}>
+                Đóng
+              </Button>
+              {inspecting.status === 'PENDING' && (
+                <>
+                  <Button
+                    variant="danger"
+                    icon="cancel"
+                    disabled={approvingId === inspecting.id}
+                    onClick={() => setModal({ type: 'reject', ad: inspecting })}
+                  >
+                    {t('adAdmin.advertisements.reject')}
+                  </Button>
+                  <Button
+                    variant="primary"
+                    icon="check_circle"
+                    loading={approvingId === inspecting.id}
+                    disabled={approvingId !== null}
+                    onClick={() => void approve(inspecting)}
+                  >
+                    {t('adAdmin.advertisements.approve')}
+                  </Button>
+                </>
+              )}
+              {(inspecting.status === 'PUBLISHED' || inspecting.status === 'SUSPENDED') && (
+                <Button
+                  variant={inspecting.status === 'PUBLISHED' ? 'danger' : 'primary'}
+                  icon={inspecting.status === 'PUBLISHED' ? 'visibility_off' : 'visibility'}
+                  onClick={() => setModal({ type: 'status', ad: inspecting })}
+                >
+                  {t(
+                    inspecting.status === 'PUBLISHED'
+                      ? 'adAdmin.advertisements.suspend'
+                      : 'adAdmin.advertisements.restore',
+                  )}
+                </Button>
+              )}
+            </>
+          }
+        >
+          {(() => {
+            const activePhoto = inspecting.bannerUrl ?? inspecting.coverUrl;
+            const hasCustom = Boolean(inspecting.bannerUrl);
+            return (
+              <div className="flex flex-col gap-4">
+                {activePhoto ? (
+                  <div className="flex flex-col gap-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="inline-flex rounded-xl bg-surface-container-low p-1">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewMode('card')}
+                          className={`rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+                            previewMode === 'card'
+                              ? 'bg-surface-container-lowest text-primary shadow-xs'
+                              : 'text-on-surface-variant hover:text-on-surface'
+                          }`}
+                        >
+                          Xem trước thẻ Trang chủ
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewMode('raw')}
+                          className={`rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+                            previewMode === 'raw'
+                              ? 'bg-surface-container-lowest text-primary shadow-xs'
+                              : 'text-on-surface-variant hover:text-on-surface'
+                          }`}
+                        >
+                          Ảnh gốc đầy đủ
+                        </button>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon="open_in_full"
+                        onClick={() => openLightbox(inspecting, 0)}
+                      >
+                        Phóng to
+                      </Button>
+                    </div>
+
+                    {previewMode === 'card' ? (
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => openLightbox(inspecting, 0)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            openLightbox(inspecting, 0);
+                          }
+                        }}
+                        className="group relative h-[240px] w-full cursor-zoom-in overflow-hidden rounded-2xl bg-[#0B2230]"
+                      >
+                        <img
+                          src={activePhoto}
+                          alt={inspecting.placeName}
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/15" />
+                        <div className="absolute top-3 left-3 flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#FFC94D] px-2.5 py-1 text-[11px] font-extrabold text-[#4A3300]">
+                            <Icon name="campaign" className="text-[14px]" />
+                            Được tài trợ
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#1F5FBF]">
+                            <Icon name="verified" className="text-[14px]" />
+                            Đối tác đã xác minh
+                          </span>
+                        </div>
+                        <div className="absolute right-4 bottom-4 left-4 text-white">
+                          <p className="text-[12px] font-semibold text-white/80">
+                            {inspecting.businessName}
+                          </p>
+                          <p className="mt-0.5 text-[20px] leading-snug font-extrabold">
+                            {inspecting.placeName}
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => openLightbox(inspecting, 0)}
+                        className="group relative flex max-h-[300px] w-full cursor-zoom-in items-center justify-center overflow-hidden rounded-2xl border border-outline-variant/40 bg-surface-container-low"
+                      >
+                        <img
+                          src={activePhoto}
+                          alt={inspecting.placeName}
+                          className="max-h-[300px] w-full object-contain"
+                        />
+                      </button>
+                    )}
+
+                    {hasCustom && inspecting.coverUrl && (
+                      <div className="flex items-center justify-between gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-low/70 p-2.5">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => openLightbox(inspecting, 1)}
+                            className="group relative h-12 w-20 shrink-0 overflow-hidden rounded-lg border border-outline-variant/40"
+                          >
+                            <img
+                              src={inspecting.coverUrl}
+                              alt={`Ảnh gốc ${inspecting.placeName}`}
+                              className="h-full w-full object-cover"
+                            />
+                          </button>
+                          <div className="min-w-0">
+                            <p className="text-[12px] font-semibold text-on-surface">
+                              Ảnh đại diện gốc của địa điểm
+                            </p>
+                            <p className="text-[11.5px] text-on-surface-variant">
+                              Đối chiếu nhanh xem banner riêng có đúng địa điểm đã duyệt không.
+                            </p>
+                          </div>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          icon="zoom_in"
+                          onClick={() => openLightbox(inspecting, 1)}
+                        >
+                          Xem ảnh gốc
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex h-36 flex-col items-center justify-center gap-1.5 rounded-2xl bg-surface-container-low text-on-surface-variant">
+                    <Icon name="image_not_supported" className="text-[28px]" />
+                    <span className="text-[13px]">Địa điểm chưa có ảnh banner hoặc ảnh bìa.</span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 gap-3 rounded-xl bg-surface-container-low/70 p-3.5 sm:grid-cols-2">
+                  <div>
+                    <p className="text-[11px] font-semibold tracking-wider text-on-surface-variant uppercase">
+                      {t('adAdmin.advertisements.place')}
+                    </p>
+                    <Link
+                      to={placeDetailPath(String(inspecting.placeId))}
+                      onClick={() => setInspecting(null)}
+                      className="mt-0.5 inline-flex items-center gap-1 text-[13.5px] font-semibold text-primary hover:underline"
+                    >
+                      {inspecting.placeName}
+                      <Icon name="open_in_new" className="text-[14px]" />
+                    </Link>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-semibold tracking-wider text-on-surface-variant uppercase">
+                      {t('adAdmin.partner')}
+                    </p>
+                    <p className="mt-0.5 text-[13.5px] font-medium text-on-surface">
+                      {inspecting.businessName}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-semibold tracking-wider text-on-surface-variant uppercase">
+                      {t('adAdmin.package')}
+                    </p>
+                    <p className="mt-0.5 text-[13.5px] text-on-surface">{inspecting.packageName}</p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-semibold tracking-wider text-on-surface-variant uppercase">
+                      {t('adAdmin.subscriptions.period')}
+                    </p>
+                    <p className="mt-0.5 text-[13.5px] text-on-surface">
+                      {displayDate(inspecting.startAt)} – {displayDate(inspecting.endAt)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-semibold tracking-wider text-on-surface-variant uppercase">
+                      {t('adAdmin.statusLabel')}
+                    </p>
+                    <div className="mt-1">
+                      <Pill
+                        label={t(`adAdmin.advertisements.status.${inspecting.status}`)}
+                        className={ADVERTISEMENT_STATUS_CLASS[inspecting.status]}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-semibold tracking-wider text-on-surface-variant uppercase">
+                      Loại ảnh hiển thị
+                    </p>
+                    <p className="mt-1 text-[13px] font-semibold text-on-surface">
+                      {t(
+                        hasCustom
+                          ? 'adAdmin.advertisements.customBanner'
+                          : 'adAdmin.advertisements.placeCover',
+                      )}
+                    </p>
+                  </div>
+                </div>
+
+                {inspecting.suspendReason && (
+                  <div className="flex items-start gap-2 rounded-xl bg-error-container/60 p-3 text-[13px] text-on-error-container">
+                    <Icon name="info" className="mt-0.5 shrink-0 text-[18px]" />
+                    <div>
+                      <p className="font-semibold">Lý do gần nhất</p>
+                      <p className="mt-0.5">{inspecting.suspendReason}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+        </Modal>
+      )}
 
       {modal && (
         <ReasonModal

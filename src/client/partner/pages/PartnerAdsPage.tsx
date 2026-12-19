@@ -103,7 +103,17 @@ function slotStatusBadge(place: AdSlotPlace) {
   return null;
 }
 
-function SlotPicker({ slots, onSaved }: { slots: AdSlots; onSaved: (next: AdSlots) => void }) {
+const AD_LIVE_EVENTS = ['AD_'];
+
+function SlotPicker({
+  slots,
+  liveTick,
+  onSaved,
+}: {
+  slots: AdSlots;
+  liveTick: number;
+  onSaved: (next: AdSlots) => void;
+}) {
   const initial = useMemo<AdSlotInput[]>(
     () =>
       slots.places
@@ -133,6 +143,12 @@ function SlotPicker({ slots, onSaved }: { slots: AdSlots; onSaved: (next: AdSlot
     );
     setCustomUrls(Object.fromEntries(initial.map((item) => [item.listingId, item.bannerUrl])));
   }, [initial]);
+
+  useEffect(() => {
+    if (liveTick > 0) {
+      setSavedNotice(null);
+    }
+  }, [liveTick]);
 
   const full = selected.length >= slots.maxPlaces;
   const currentItems: AdSlotInput[] = useMemo(
@@ -372,14 +388,26 @@ function SlotPicker({ slots, onSaved }: { slots: AdSlots; onSaved: (next: AdSlot
                       </p>
                     ) : (
                       <div className="mt-2.5 space-y-2.5">
-                        <div className="flex items-start gap-2 rounded-xl border border-[#F2D9A8] bg-[#FFF8EB] p-2.5 text-[11px] leading-[16px] text-[#7A5410]">
-                          <Icon name="info" className="mt-0.5 shrink-0 text-[16px]" />
-                          <span>
-                            Ảnh banner tải riêng cần quản trị viên kiểm duyệt trước khi hiển thị ở
-                            trang chủ du khách. Trong thời gian chờ duyệt, quảng cáo vẫn tính vào
-                            lượt của gói.
-                          </span>
-                        </div>
+                        {place.adStatus === 'PUBLISHED' &&
+                        Boolean(customUrl) &&
+                        customUrl === place.bannerUrl ? (
+                          <div className="flex items-start gap-2 rounded-xl border border-[#B7E4D1] bg-[#E6F7F0] p-2.5 text-[11px] leading-[16px] text-[#13704F]">
+                            <Icon name="verified" className="mt-0.5 shrink-0 text-[16px]" />
+                            <span>
+                              Banner riêng này đã được quản trị viên duyệt và đang hiển thị ở trang
+                              chủ du khách. Nếu bạn đổi ảnh khác, ảnh mới sẽ cần kiểm duyệt lại.
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="flex items-start gap-2 rounded-xl border border-[#F2D9A8] bg-[#FFF8EB] p-2.5 text-[11px] leading-[16px] text-[#7A5410]">
+                            <Icon name="info" className="mt-0.5 shrink-0 text-[16px]" />
+                            <span>
+                              Ảnh banner tải riêng cần quản trị viên kiểm duyệt trước khi hiển thị ở
+                              trang chủ du khách. Trong thời gian chờ duyệt, quảng cáo vẫn tính vào
+                              lượt của gói.
+                            </span>
+                          </div>
+                        )}
 
                         {customUrl ? (
                           <div className="space-y-2">
@@ -541,6 +569,7 @@ export default function PartnerAdsPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [liveTick, setLiveTick] = useState(0);
 
   const load = useCallback(async () => {
     try {
@@ -563,7 +592,10 @@ export default function PartnerAdsPage() {
   useEffect(() => {
     void load();
   }, [load]);
-  useClientLiveRefresh(['AD_'], () => void load());
+  useClientLiveRefresh(AD_LIVE_EVENTS, () => {
+    setLiveTick((tick) => tick + 1);
+    void load();
+  });
 
   /** Tạo đơn rồi chuyển sang trang thanh toán của PayOS */
   const pay = async (key: string, start: () => Promise<{ checkoutUrl: string }>) => {
@@ -684,6 +716,7 @@ export default function PartnerAdsPage() {
           </Card>
           <SlotPicker
             slots={slots}
+            liveTick={liveTick}
             onSaved={(next) => {
               setSlots(next);
               void load();

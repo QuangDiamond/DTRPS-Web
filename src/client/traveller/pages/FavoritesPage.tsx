@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '@/shared/components';
+import { fallbackImageOnError, optimizeImageUrl } from '@/shared/utils/image';
 import Pagination from '@/shared/components/Pagination';
 import { errorMessage } from '@/client/api/http';
 import { tripFlowApi, type TravelPlanResponse } from '@/client/api/tripFlowApi';
@@ -72,8 +73,11 @@ function FavoriteCard({
         <div className="relative h-[170px] bg-[#CEE7EA]">
           {place.coverUrl ? (
             <img
-              src={place.coverUrl}
+              src={optimizeImageUrl(place.coverUrl, 600)}
+              onError={fallbackImageOnError(place.coverUrl)}
               alt=""
+              loading="lazy"
+              decoding="async"
               className="absolute inset-0 h-full w-full object-cover"
             />
           ) : (

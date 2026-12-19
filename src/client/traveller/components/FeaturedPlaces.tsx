@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { Icon } from '@/shared/components';
+import { fallbackImageOnError, optimizeImageUrl } from '@/shared/utils/image';
 import { adApi, type FeaturedPlace } from '@/client/api/adApi';
 import { useClientLiveRefresh } from '@/client/live/clientLiveContext';
 import { placePath } from '@/client/routePaths';
@@ -163,9 +164,11 @@ export default function FeaturedPlaces({ children, fallbackRight }: FeaturedHero
               >
                 {place.coverUrl ? (
                   <img
-                    src={place.coverUrl}
+                    src={optimizeImageUrl(place.coverUrl, 1200)}
+                    onError={fallbackImageOnError(place.coverUrl)}
                     alt={place.name}
                     loading={i === 0 ? 'eager' : 'lazy'}
+                    decoding="async"
                     className="h-full w-full object-cover"
                   />
                 ) : (

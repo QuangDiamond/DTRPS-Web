@@ -1,241 +1,521 @@
-import { hasTimeSlot } from '@/client/traveller/dayTravel';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-
 import { Icon } from '@/shared/components';
 import { ClientApiError, errorMessage } from '@/client/api/http';
-
 import {
   tripFlowApi,
   type ItineraryActivity,
   type ItineraryOverview,
   type ItineraryOverviewDay,
+  type TravelPlanResponse,
   type TripProgressResponse,
   type TripActivityStatus,
 } from '@/client/api/tripFlowApi';
-
-import { CLIENT_ROUTES, itineraryDayPath, liveMapPath, placePath } from '@/client/routePaths';
-
-import { weatherApi, type WeatherImpactedItem } from '@/client/api/weatherApi';
+import {
+  CLIENT_ROUTES,
+  itineraryDayPath,
+  liveMapPath,
+  placePath,
+} from '@/client/routePaths';
+import {
+  DAILY_TRAVEL_WARNING,
+  FAR_TRAVEL_MINUTES,
+  getDayTravel,
+  hasTimeSlot,
+} from '@/client/traveller/dayTravel';
+import {
+  weatherApi,
+  type WeatherImpactedItem,
+} from '@/client/api/weatherApi';
 import WeatherImpactBanner from '@/client/traveller/components/WeatherImpactBanner';
-
 import { ConfirmDialog, NoticeToast } from '@/client/ui/Overlay';
 import PageBar, { BarIconButton } from '@/client/ui/PageBar';
 import { useNotice } from '@/client/ui/useNotice';
 
 // ======================================================
-// FORMAT TIỀN VÀ THỜI GIAN
+// GIAO DIỆN DÙNG CHUNG
 // ======================================================
 
-const moneyFormatter = new Intl.NumberFormat('vi-VN', {
-  maximumFractionDigits: 0,
-});
+const card =
+  'min-w-0 rounded-2xl border border-slate-200 bg-white p-4';
 
-function formatMoney(amount: number | null | undefined, currency: string) {
-  if (amount === null || amount === undefined) {
-    return 'Chưa có ước tính';
-  }
+const button =
+  'inline-flex items-center justify-center gap-1 rounded-xl px-4 py-2.5 text-xs font-bold disabled:opacity-50';
 
-  return `${moneyFormatter.format(amount)} ${currency}`;
+const primary =
+  button + ' bg-cyan-700 text-white hover:bg-cyan-800';
+
+const secondary =
+  button + ' bg-cyan-50 text-cyan-800 hover:bg-cyan-100';
+
+const warning =
+  'rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-950';
+
+const warningMarker =
+  /^\s*\[Cảnh báo lịch trình\]\s*/i;
+
+type Overview = ItineraryOverview;
+type Day = ItineraryOverviewDay;
+type Activity = ItineraryActivity;
+type DayTravel = ReturnType<typeof getDayTravel>;
+
+type Data = {
+  overview: Overview;
+  plan: TravelPlanResponse | null;
+  progress: TripProgressResponse | null;
+};
+
+// ======================================================
+// ĐỊNH DẠNG DỮ LIỆU
+// ======================================================
+
+function formatMoney(
+  value: number | null | undefined,
+  currency: string,
+) {
+  return value == null
+    ? 'Chưa có ước tính'
+    : value.toLocaleString('vi-VN') + ' ' + currency;
 }
 
 function formatDate(value: string) {
-  const parts = value?.split('-') ?? [];
+  return (
+    value?.split('-').reverse().join('/') ||
+    'Chưa cập nhật'
+  );
+}
 
-  if (parts.length !== 3) {
-    return value || 'Chưa cập nhật';
+function localDate(offset = 0) {
+  const d = new Date();
+
+  d.setDate(d.getDate() + offset);
+
+  return [
+    d.getFullYear(),
+    d.getMonth() + 1,
+    d.getDate(),
+  ]
+    .map((n) => String(n).padStart(2, '0'))
+    .join('-');
+}
+
+function formatMinutes(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+
+  return hours
+    ? `${hours} giờ${rest ? ' ' + rest + ' phút' : ''}`
+    : `${rest} phút`;
+}
+
+function formatDistance(
+  meters: number | null | undefined,
+) {
+  if (
+    meters == null ||
+    !Number.isFinite(meters) ||
+    meters < 0
+  ) {
+    return '';
   }
 
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  return meters < 1000
+    ? `${Math.round(meters)} m`
+    : `${(meters / 1000).toLocaleString('vi-VN', {
+      maximumFractionDigits: 1,
+    })} km`;
 }
 
-function formatTime(value: string | null) {
-  return value ? value.slice(0, 5) : '--:--';
+function slot(a: Activity) {
+  return hasTimeSlot(a)
+    ? `${a.startTime?.slice(0, 5)} – ${a.endTime?.slice(0, 5)}`
+    : 'Chưa có khung giờ phù hợp';
 }
 
-function formatDuration(start: string | null, end: string | null) {
-  if (!start || !end) return null;
-
-  const [startHour, startMinute] = start.split(':').map(Number);
-
-  const [endHour, endMinute] = end.split(':').map(Number);
-
-  if (![startHour, startMinute, endHour, endMinute].every(Number.isFinite)) {
+function visitDuration(a: Activity) {
+  if (!hasTimeSlot(a)) {
     return null;
   }
 
-  const minutes = endHour * 60 + endMinute - (startHour * 60 + startMinute);
+  const [sh, sm] = (a.startTime ?? '')
+    .split(':')
+    .map(Number);
 
-  if (minutes <= 0) return null;
+  const [eh, em] = (a.endTime ?? '')
+    .split(':')
+    .map(Number);
 
-  const hours = Math.floor(minutes / 60);
-  const remainder = minutes % 60;
+  const minutes =
+    (eh - sh) * 60 + em - sm;
 
-  return hours > 0 ? `${hours} giờ${remainder ? ` ${remainder} phút` : ''}` : `${remainder} phút`;
+  return Number.isFinite(minutes) && minutes > 0
+    ? formatMinutes(minutes)
+    : null;
 }
 
 // ======================================================
-// COMPONENT — THẺ HOẠT ĐỘNG
+// THỐNG KÊ THỜI GIAN DI CHUYỂN
+// ======================================================
+
+function travelText(t: DayTravel) {
+  if (!t.legCount) {
+    return 'Chưa có chặng di chuyển giữa các điểm đã xếp giờ';
+  }
+
+  if (t.totalTravelMinutes != null) {
+    return `Di chuyển dự kiến ${formatMinutes(t.totalTravelMinutes)}`;
+  }
+
+  return t.knownLegCount
+    ? `Đã tính ${formatMinutes(t.knownTravelMinutes)} cho ${t.knownLegCount}/${t.legCount} chặng`
+    : 'Chưa đủ dữ liệu để tính thời gian di chuyển';
+}
+
+// ======================================================
+// XỬ LÝ GHI CHÚ VÀ CẢNH BÁO
+// ======================================================
+
+function messages(value: unknown) {
+  const list = Array.isArray(value)
+    ? value
+    : [value];
+
+  return [
+    ...new Set(
+      list
+        .flatMap((v) =>
+          typeof v === 'string'
+            ? v.split(/\r?\n/)
+            : [],
+        )
+        .map((s) =>
+          s.replace(warningMarker, '').trim(),
+        )
+        .filter(Boolean),
+    ),
+  ];
+}
+
+function readNotes(a: Activity) {
+  const lines =
+    a.notes?.split(/\r?\n/) ?? [];
+
+  return {
+    personal:
+      a.personalNotes === undefined
+        ? lines
+          .filter((s) => !warningMarker.test(s))
+          .join('\n')
+          .trim()
+        : a.personalNotes,
+
+    warnings: messages(
+      a.warnings ??
+      lines.filter((s) =>
+        warningMarker.test(s),
+      ),
+    ),
+  };
+}
+
+// ======================================================
+// CẢNH BÁO DI CHUYỂN GIỮA CÁC KHU VỰC
+// ======================================================
+
+function readAreaWarnings(
+  overview: Overview,
+) {
+  const groups = new Map<
+    string,
+    Set<number>
+  >();
+
+  function add(
+    message: string,
+    days: number[],
+  ) {
+    const set =
+      groups.get(message) ??
+      new Set<number>();
+
+    days.forEach((n) => set.add(n));
+
+    groups.set(message, set);
+  }
+
+  // Ưu tiên dữ liệu cảnh báo từ Backend.
+  for (const group of overview.areaWarnings ?? []) {
+    messages(group.message).forEach(
+      (msg) =>
+        add(
+          msg,
+          group.dayNumbers ?? [],
+        ),
+    );
+  }
+
+  // Hỗ trợ lịch trình cũ chưa có areaWarnings.
+  for (const day of overview.days) {
+    const all = [
+      ...messages(day.warnings ?? day.notes),
+
+      ...day.activities.flatMap(
+        (a) => readNotes(a).warnings,
+      ),
+    ];
+
+    for (const msg of all) {
+      if (
+        groups.has(msg) ||
+        /^Lịch (?:ban đầu )?có chặng dài giữa khu vực/i.test(
+          msg,
+        )
+      ) {
+        add(msg, [day.dayNumber]);
+      }
+    }
+  }
+
+  return groups;
+}
+
+function hasDayWarning(
+  day: Day,
+  areas: Map<string, Set<number>>,
+) {
+  const t = getDayTravel(day);
+
+  return (
+    [...areas.values()].some(
+      (ns) => ns.has(day.dayNumber),
+    ) ||
+    day.hasWarnings ||
+    t.exceedsDailyTravelLimit ||
+    t.unscheduledCount > 0 ||
+    t.longTravelCount > 0 ||
+    t.unknownLegCount > 0 ||
+    messages(day.warnings ?? day.notes).length > 0 ||
+    day.activities.some(
+      (a) => readNotes(a).warnings.length > 0,
+    )
+  );
+}
+
+function activityWarnings(
+  a: Activity,
+  hidden: Set<string>,
+) {
+  return readNotes(a).warnings.filter(
+    (msg) => !hidden.has(msg),
+  );
+}
+
+// ======================================================
+// THẺ HOẠT ĐỘNG
 // ======================================================
 
 function ActivityCard({
-                        activity,
+                        activity: a,
                         index,
-                        isLast,
+                        fromPrevious,
                         currency,
-                        executionStatus,
+                        status,
+                        hidden,
                       }: {
-  activity: ItineraryActivity;
+  activity: Activity;
   index: number;
-  isLast: boolean;
+  fromPrevious: boolean;
   currency: string;
-  executionStatus?: TripActivityStatus;
+  status?: TripActivityStatus;
+  hidden: Set<string>;
 }) {
-  const duration = formatDuration(activity.startTime, activity.endTime);
+  const duration = visitDuration(a);
 
-  const travelTime = hasTimeSlot(activity) ? activity.travelTimeMinutes : null;
+  const minutes = a.travelTimeMinutes;
+
+  const known =
+    typeof minutes === 'number' &&
+    Number.isFinite(minutes) &&
+    minutes >= 0;
+
+  const far =
+    known && minutes > FAR_TRAVEL_MINUTES;
+
+  const { personal } = readNotes(a);
+
+  const alerts = activityWarnings(a, hidden);
+
+  const distance = formatDistance(
+    a.travelDistanceMeters,
+  );
 
   return (
-    <li className="group/step relative pb-4 pl-8 last:pb-0">
-      {!isLast && <span className="absolute bottom-0 left-[11px] top-5 w-[2px] bg-[#BBE9EE]" />}
-
-      {/* Chấm số thứ tự đổi màu & phóng nhẹ khi di chuột vào thẻ hoạt động */}
-      <span className="absolute left-0 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#DCF5F8] text-[11px] font-extrabold text-[#0E7490] transition-all duration-200 group-hover/step:scale-110 group-hover/step:bg-[#0E7490] group-hover/step:text-white">
+    <li
+      id={`itinerary-activity-${a.itemId}`}
+      className="relative min-w-0 space-y-2 pl-8"
+    >
+      <span className="absolute left-0 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-cyan-100 text-xs font-bold text-cyan-800">
         {index + 1}
       </span>
 
-      {/* Thẻ hoạt động nâng nhẹ + viền sáng mượt khi di chuột */}
-      <article className="rounded-[18px] border border-[#E8EDF1] bg-white p-3.5 shadow-[0_2px_9px_rgba(19,54,74,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#9FD4DB] hover:shadow-[0_10px_24px_rgba(19,54,74,0.08)]">
-        {/* THỜI GIAN HOẠT ĐỘNG */}
+      {/* Chỉ hiển thị chặng di chuyển giữa
+          những địa điểm đã được xếp giờ. */}
+
+      {fromPrevious && (
+        <div
+          className={
+            far
+              ? warning
+              : 'rounded-xl bg-slate-100 p-3 text-xs text-slate-700'
+          }
+        >
+          <p className="flex flex-wrap items-center gap-1">
+            <Icon
+              name={
+                far
+                  ? 'warning'
+                  : 'directions_car'
+              }
+            />
+
+            {far
+              ? 'Chặng di chuyển dài'
+              : 'Di chuyển từ điểm trước'}{' '}
+            ·{' '}
+
+            <b>
+              {known
+                ? formatMinutes(minutes)
+                : 'Chưa rõ thời gian'}
+            </b>
+
+            {distance && ` · ${distance}`}
+
+            {a.transportModeName &&
+              ` · ${a.transportModeName}`}
+          </p>
+
+          {far && (
+            <p>
+              Cân nhắc gom các điểm gần nhau vào
+              cùng ngày.
+            </p>
+          )}
+        </div>
+      )}
+
+      <article className={card + ' space-y-3'}>
+        {/* Thời gian hoạt động */}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="flex items-center gap-1 text-[14px] font-extrabold text-[#0891B2]">
-            <Icon name="schedule" className="text-[17px]" />
+          <b
+            className={
+              hasTimeSlot(a)
+                ? 'text-cyan-800'
+                : 'text-amber-800'
+            }
+          >
+            <Icon
+              name={
+                hasTimeSlot(a)
+                  ? 'schedule'
+                  : 'warning'
+              }
+              className="mr-1 text-base"
+            />
 
-            {activity.startTime && activity.endTime
-              ? `${formatTime(activity.startTime)} – ${formatTime(activity.endTime)}`
-              : 'Chưa có khung giờ phù hợp'}
-          </span>
+            {slot(a)}
+          </b>
 
           {duration && (
-            <span className="rounded-full bg-[#EFF0FD] px-2.5 py-1 text-[10px] font-bold text-[#657796]">
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs">
               {duration}
             </span>
           )}
         </div>
 
-        {/* THÔNG TIN ĐỊA ĐIỂM */}
+        {/* Thông tin địa điểm */}
 
-        <div className="mt-3 flex gap-3">
-          {/* Ảnh thumbnail địa điểm bo góc + zoom nhẹ mượt khi di chuột vào thẻ */}
+        <div className="flex items-start gap-3">
           <Link
-            to={placePath(String(activity.placeId))}
-            className="flex h-[70px] w-[70px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E5EEF0] bg-[#E5F3F5]"
+            to={placePath(String(a.placeId))}
+            className="flex h-[70px] w-[70px] shrink-0 items-center justify-center overflow-hidden rounded-xl bg-cyan-50"
           >
-            {activity.imageUrl ? (
+            {a.imageUrl ? (
               <img
-                src={activity.imageUrl}
-                alt={activity.placeName}
+                src={a.imageUrl}
+                alt={a.placeName}
                 loading="lazy"
-                className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover/step:scale-108"
+                className="h-full w-full object-cover"
               />
             ) : (
-              <Icon name="place" className="text-[33px] text-[#0891B2]" />
+              <Icon
+                name="place"
+                className="text-3xl text-cyan-700"
+              />
             )}
           </Link>
 
           <div className="min-w-0 flex-1">
             <Link
-              to={placePath(String(activity.placeId))}
-              className="text-[14px] font-extrabold leading-5 text-[#14364F] hover:text-[#0891B2]"
+              to={placePath(String(a.placeId))}
+              className="font-extrabold text-cyan-950 hover:text-cyan-700"
             >
-              {activity.placeName}
+              {a.placeName}
             </Link>
 
-            <p className="mt-1.5 flex items-start gap-1 text-[11px] leading-4 text-[#7E8DA7]">
-              <Icon name="location_on" className="shrink-0 text-[16px] text-[#0891B2]" />
-
-              <span>{activity.placeAddress || 'Chưa cập nhật địa chỉ'}</span>
+            <p className="mt-1 break-words text-xs text-slate-600">
+              {a.placeAddress ||
+                'Chưa cập nhật địa chỉ'}
             </p>
 
-            <p className="mt-2 text-[12px] font-extrabold text-[#0891B2]">
-              {formatMoney(activity.estimatedCost, currency)}
+            <p className="mt-2 font-bold text-cyan-700">
+              {formatMoney(
+                a.estimatedCost,
+                currency,
+              )}
             </p>
           </div>
         </div>
 
-        {/* THỜI GIAN DI CHUYỂN */}
+        {/* Ghi chú cá nhân */}
 
-        {travelTime !== null && travelTime > 0 && (
-          <div
-            className={`mt-3 flex items-start gap-2 rounded-xl px-3 py-2 text-[11px] leading-5 ${
-              travelTime > 60
-                ? 'border border-amber-200 bg-amber-50 text-amber-800'
-                : 'bg-[#F4F7FB] text-[#617388]'
-            }`}
-          >
-            <Icon
-              name={travelTime > 60 ? 'warning' : 'directions_car'}
-              className="shrink-0 text-[17px]"
-            />
+        {personal && (
+          <div className="rounded-xl bg-cyan-50 p-3 text-xs text-slate-700">
+            <b>Ghi chú</b>
 
-            <div>
-              <p>
-                Thời gian di chuyển dự kiến:{' '}
-                <strong>{travelTime} phút</strong>
-
-                {activity.transportModeName
-                  ? ` · ${activity.transportModeName}`
-                  : ''}
-              </p>
-
-              {travelTime > 60 && (
-                <p className="mt-1 font-semibold">
-                  Chặng di chuyển dài. Hãy cân nhắc điều chỉnh
-                  thứ tự địa điểm.
-                </p>
-              )}
-            </div>
+            <p className="mt-1 whitespace-pre-line break-words">
+              {personal}
+            </p>
           </div>
         )}
 
-        {/* GHI CHÚ */}
+        {/* Cảnh báo của từng địa điểm */}
 
-        {activity.notes && (
-          <div
-            className={`mt-2 flex items-start gap-2 rounded-xl px-3 py-2.5 text-[11px] leading-5 ${
-              activity.notes.includes('[Cảnh báo lịch trình]')
-                ? 'border border-amber-200 bg-amber-50 text-amber-800'
-                : 'bg-[#F0FAFB] text-[#4B6C74]'
-            }`}
+        {alerts.map((msg) => (
+          <p
+            key={msg}
+            className={warning}
           >
+            {msg}
+          </p>
+        ))}
+
+        {/* Trạng thái tham quan thực tế */}
+
+        {status && status !== 'PENDING' && (
+          <p className="inline-flex items-center gap-1 text-xs font-bold text-cyan-800">
             <Icon
               name={
-                activity.notes.includes('[Cảnh báo lịch trình]')
-                  ? 'warning'
-                  : 'info'
+                status === 'COMPLETED'
+                  ? 'check_circle'
+                  : 'skip_next'
               }
-              className="shrink-0 text-[17px]"
             />
 
-            <span className="whitespace-pre-line">
-      {activity.notes
-        .replace('[Cảnh báo lịch trình]', '')
-        .trim()}
-    </span>
-          </div>
-        )}
-
-        {/* TRẠNG THÁI THỰC TẾ */}
-
-        {executionStatus && executionStatus !== 'PENDING' && (
-          <p className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#0891B2]">
-            <Icon
-              name={executionStatus === 'COMPLETED' ? 'check_circle' : 'skip_next'}
-              className="text-[16px]"
-            />
-
-            {executionStatus === 'COMPLETED' ? 'Đã tham quan' : 'Đã bỏ qua'}
+            {status === 'COMPLETED'
+              ? 'Đã tham quan'
+              : 'Đã bỏ qua'}
           </p>
         )}
       </article>
@@ -244,288 +524,615 @@ function ActivityCard({
 }
 
 // ======================================================
+// CẢNH BÁO RIÊNG CỦA TỪNG NGÀY
+// ======================================================
+
+function DayWarnings({
+                       day,
+                       travel,
+                       areas,
+                       days,
+                       editable,
+                       overviewUrl,
+                       dayUrl,
+                     }: {
+  day: Day;
+  travel: DayTravel;
+  areas: Map<string, Set<number>>;
+  days: Day[];
+  editable: boolean;
+  overviewUrl: string;
+  dayUrl: (n: number) => string;
+}) {
+  const related = [...areas].filter(
+    ([, ns]) => ns.has(day.dayNumber),
+  );
+
+  const local = messages(
+    day.warnings ?? day.notes,
+  ).filter((msg) => !areas.has(msg));
+
+  const hidden = new Set([
+    ...areas.keys(),
+    ...local,
+  ]);
+
+  const itemAlerts = day.activities.some(
+    (a) =>
+      activityWarnings(a, hidden).length > 0,
+  );
+
+  if (!hasDayWarning(day, areas)) {
+    return null;
+  }
+
+  return (
+    <section
+      className={warning + ' space-y-2'}
+      role="status"
+    >
+      <h2 className="flex items-center gap-2 font-extrabold">
+        <Icon name="warning" />
+
+        Lưu ý về lịch trình
+      </h2>
+
+      {/* Cảnh báo di chuyển giữa các khu vực */}
+
+      {related.map(([msg, numbers]) => (
+        <div
+          key={msg}
+          className="rounded-lg bg-white/80 p-3"
+        >
+          <p className="font-semibold">
+            {msg}
+          </p>
+
+          <div className="mt-2 flex flex-wrap gap-2">
+            {days
+              .filter(
+                (d) =>
+                  numbers.has(d.dayNumber) &&
+                  d.dayNumber !== day.dayNumber,
+              )
+              .map((d) => (
+                <Link
+                  key={d.dayId}
+                  className={secondary}
+                  to={dayUrl(d.dayNumber)}
+                >
+                  Xem Ngày {d.dayNumber}
+                </Link>
+              ))}
+          </div>
+        </div>
+      ))}
+
+      {local.map((msg) => (
+        <p key={msg}>{msg}</p>
+      ))}
+
+      {/* Tổng thời gian vượt ngưỡng */}
+
+      {travel.exceedsDailyTravelLimit && (
+        <p>
+          {travel.unknownLegCount
+            ? 'Phần thời gian đã tính được trên '
+            : 'Tổng thời gian di chuyển trên '}
+
+          {formatMinutes(DAILY_TRAVEL_WARNING)} (
+          {formatMinutes(travel.knownTravelMinutes)}{' '}
+          đã ước tính).
+        </p>
+      )}
+
+      {/* Các chặng di chuyển quá xa */}
+
+      {travel.longTravelCount > 0 && (
+        <p>
+          Có {travel.longTravelCount} chặng di chuyển
+          dài hơn {FAR_TRAVEL_MINUTES} phút.
+        </p>
+      )}
+
+      {/* Thiếu dữ liệu thời gian */}
+
+      {travel.unknownLegCount > 0 && (
+        <p>
+          Còn {travel.unknownLegCount} chặng chưa
+          xác định được thời gian di chuyển.
+        </p>
+      )}
+
+      {/* Những điểm chưa xếp được giờ */}
+
+      {travel.unscheduledCount > 0 && (
+        <p>
+          Có {travel.unscheduledCount} địa điểm
+          chưa có khung giờ phù hợp. Nên xem lại
+          trước khi khởi hành.
+        </p>
+      )}
+
+      {itemAlerts && (
+        <p>
+          Xem thêm lưu ý tại từng hoạt động bên dưới.
+        </p>
+      )}
+
+      {editable && (
+        <div className="border-t border-amber-200 pt-2">
+          <p>
+            Về tổng quan để đổi giờ hoặc hoán đổi
+            địa điểm giữa các ngày chưa bắt đầu.
+          </p>
+
+          <Link
+            className={secondary + ' mt-2'}
+            to={overviewUrl}
+          >
+            <Icon name="edit_calendar" />
+
+            Điều chỉnh lịch trình
+          </Link>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ======================================================
+// CẢNH BÁO VÀ ĐỀ XUẤT THỜI TIẾT
+// ======================================================
+
+function WeatherWarnings({
+                           itineraryId,
+                           day,
+                           allowed,
+                           editable,
+                           applied,
+                         }: {
+  itineraryId: number;
+  day: Day;
+  allowed: Day[];
+  editable: boolean;
+  applied: () => void;
+}) {
+  const [items, setItems] = useState<
+    WeatherImpactedItem[]
+  >([]);
+
+  useEffect(() => {
+    let active = true;
+
+    weatherApi
+      .impact(itineraryId)
+      .then((res) => {
+        if (active) {
+          setItems(res.impactedItems);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setItems([]);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [itineraryId]);
+
+  // Chỉ kiểm tra thời tiết với các điểm
+  // đã có khung giờ hợp lệ.
+
+  const scheduled = new Set(
+    getDayTravel(day).scheduled.map(
+      (a) => a.itemId,
+    ),
+  );
+
+  const allowedDates = new Set(
+    allowed.map((d) => d.visitDate),
+  );
+
+  const current = items.filter(
+    (i) =>
+      i.dayId === day.dayId &&
+      scheduled.has(i.itemId),
+  );
+
+  // Không đề xuất chuyển hoạt động sang ngày
+  // đã bắt đầu hoặc đã hoàn thành.
+
+  const filtered = current.map((i) => ({
+    ...i,
+
+    suggestions: editable
+      ? i.suggestions.filter(
+        (s) =>
+          s.type !== 'CHANGE_DAY' ||
+          (s.newDate != null &&
+            allowedDates.has(s.newDate)),
+      )
+      : [],
+  }));
+
+  const actionable = filtered.filter(
+    (i) => i.suggestions.length > 0,
+  );
+
+  const readOnly = filtered.filter(
+    (i) => i.suggestions.length === 0,
+  );
+
+  return (
+    <>
+      {readOnly.map((i) => (
+        <div
+          key={i.itemId}
+          className={warning}
+        >
+          <b>{i.warningMessage}</b>
+
+          <p>
+            {i.placeName} · {i.condition}
+          </p>
+
+          {!editable && (
+            <p>
+              Ngày này hiện không thể chỉnh sửa.
+            </p>
+          )}
+        </div>
+      ))}
+
+      {actionable.length > 0 && (
+        <WeatherImpactBanner
+          itineraryId={itineraryId}
+          items={actionable}
+          onApplied={applied}
+        />
+      )}
+    </>
+  );
+}
+
+// ======================================================
 // TRANG CHI TIẾT LỊCH TRÌNH
 // ======================================================
 
-/**
- * Đọc dữ liệu thật từ Backend:
- *
- * GET /travel-plans/{planId}/itineraries/active/overview
- *
- * GET /travel-plans/{planId}/trip-progress
- *
- * Khi Traveller bắt đầu ngày:
- *
- * POST /travel-plans/{planId}/trip-progress/days/{dayNumber}/start
- *
- * Sau đó chuyển sang TripLiveMapPage.
- */
-export default function ItineraryDetailPage() {
+function DetailView({
+                      data,
+                      dayNumber,
+                      overviewUrl,
+                      reload,
+                      saved,
+                    }: {
+  data: Data;
+  dayNumber: number;
+  overviewUrl: string;
+  reload: (changed?: boolean) => void;
+  saved: boolean;
+}) {
+  const { overview, plan } = data;
+
   const navigate = useNavigate();
 
-  const { day: rawDay } = useParams<{ day: string }>();
+  const [progress, setProgress] =
+    useState(data.progress);
 
-  const [searchParams] = useSearchParams();
+  const [starting, setStarting] =
+    useState(false);
 
-  const rawPlanId = searchParams.get('planId');
+  const [early, setEarly] =
+    useState(false);
 
-  const planId = rawPlanId ? Number(rawPlanId) : NaN;
-
-  const dayNumber = rawDay ? Number(rawDay) : NaN;
-
-  const validPlanId = Number.isSafeInteger(planId) && planId > 0;
-
-  const validDayNumber = Number.isSafeInteger(dayNumber) && dayNumber > 0;
+  const [notice, showNotice] =
+    useNotice();
 
   // ====================================================
-  // STATE
-  // ====================================================
-
-  const [overview, setOverview] = useState<ItineraryOverview | null>(null);
-
-  const [progressState, setProgressState] = useState<TripProgressResponse | null>(null);
-
-  const [starting, setStarting] = useState(false);
-  const [confirmEarlyStart, setConfirmEarlyStart] = useState(false);
-
-  const [loading, setLoading] = useState(true);
-
-  const [error, setError] = useState<string | null>(null);
-
-  const [retryCount, setRetryCount] = useState(0);
-
-  const [impactItems, setImpactItems] = useState<WeatherImpactedItem[]>([]);
-
-  const [weatherVersion, setWeatherVersion] = useState(0);
-
-  const [notice, showNotice] = useNotice();
-
-  const overviewUrl = validPlanId
-    ? `${CLIENT_ROUTES.ITINERARY}?planId=${planId}`
-    : CLIENT_ROUTES.TRIPS;
-
-  // ====================================================
-  // LẤY LỊCH TRÌNH VÀ TIẾN ĐỘ TỪ BACKEND
-  // ====================================================
-
-  useEffect(() => {
-    if (!validPlanId || !validDayNumber) {
-      setOverview(null);
-      setLoading(false);
-
-      setError('Thiếu mã kế hoạch hoặc số ngày hợp lệ.');
-
-      return;
-    }
-
-    let active = true;
-
-    setOverview(null);
-    setProgressState(null);
-    setLoading(true);
-    setError(null);
-
-    Promise.all([tripFlowApi.overview(planId), tripFlowApi.tripProgress(planId)])
-      .then(([data, progress]) => {
-        if (active) {
-          setOverview(data);
-          setProgressState(progress);
-        }
-      })
-      .catch((caught: unknown) => {
-        if (!active) return;
-
-        if (caught instanceof ClientApiError && caught.status === 404) {
-          setError('Không tìm thấy lịch trình đang hoạt động của kế hoạch này.');
-        } else {
-          setError(errorMessage(caught));
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [planId, validPlanId, validDayNumber, retryCount]);
-
-  // ====================================================
-  // CẢNH BÁO THỜI TIẾT (UC-045) — CHỈ ĐỀ XUẤT, KHÔNG TỰ SỬA
-  // ====================================================
-
-  useEffect(() => {
-    const itineraryId = overview?.itineraryId;
-    if (!itineraryId) {
-      setImpactItems([]);
-      return;
-    }
-    let active = true;
-    weatherApi
-      .impact(itineraryId)
-      .then((result) => {
-        if (active) setImpactItems(result.impactedItems);
-      })
-      .catch(() => {
-        // Không chặn trang nếu kiểm tra thời tiết lỗi.
-        if (active) setImpactItems([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [overview?.itineraryId, weatherVersion]);
-
-  // ====================================================
-  // LẤY NGÀY VÀ DANH SÁCH HOẠT ĐỘNG
+  // SẮP XẾP DANH SÁCH NGÀY
   // ====================================================
 
   const days = useMemo(
-    () => [...(overview?.days ?? [])].sort((a, b) => a.dayNumber - b.dayNumber),
+    () =>
+      [...overview.days].sort(
+        (a, b) => a.dayNumber - b.dayNumber,
+      ),
     [overview],
   );
 
-  const currentDay: ItineraryOverviewDay | undefined = days.find(
-    (item) => item.dayNumber === dayNumber,
+  const areas = useMemo(
+    () => readAreaWarnings(overview),
+    [overview],
   );
 
-  const activities = useMemo(
-    () => [...(currentDay?.activities ?? [])].sort((a, b) => a.itemOrder - b.itemOrder),
-    [currentDay],
+  const index = days.findIndex(
+    (d) => d.dayNumber === dayNumber,
   );
 
-  const dayImpactItems = useMemo(
-    () => impactItems.filter((item) => item.dayNumber === dayNumber),
-    [impactItems, dayNumber],
-  );
+  const day = days[index];
 
-  const currentIndex = days.findIndex((item) => item.dayNumber === dayNumber);
+  const previous =
+    index > 0 ? days[index - 1] : null;
 
-  const previousDay = currentIndex > 0 ? days[currentIndex - 1] : null;
+  const next =
+    index >= 0 ? days[index + 1] : null;
 
-  const nextDay = currentIndex >= 0 ? (days[currentIndex + 1] ?? null) : null;
+  const dayUrl = (n: number) =>
+    `${itineraryDayPath(n)}?planId=${overview.planId}`;
 
-  const dayUrl = (number: number) => `${itineraryDayPath(number)}?planId=${planId}`;
-
-  const currency = overview?.currency ?? 'VND';
+  const liveUrl =
+    `${liveMapPath(dayNumber)}?planId=${overview.planId}`;
 
   // ====================================================
-  // TIẾN ĐỘ CỦA NGÀY ĐANG XEM
+  // KIỂM TRA TRẠNG THÁI CHUYẾN ĐI
   // ====================================================
 
-  const currentProgressDay = progressState?.days.find((day) => day.dayNumber === dayNumber);
+  const validProgress =
+    progress &&
+    (progress.planId == null ||
+      progress.planId === overview.planId) &&
+    (progress.itineraryId == null ||
+      progress.itineraryId === overview.itineraryId);
 
-  const executionStatus = currentProgressDay?.status ?? 'NOT_STARTED';
-
-  const activityStatuses = new Map(
-    (currentProgressDay?.activities ?? []).map((entry) => [entry.itemId, entry.status]),
+  const states = new Map(
+    (validProgress ? progress.days : []).map(
+      (d) => [d.dayNumber, d],
+    ),
   );
 
-  // Kiểm tra các ngày trước chưa hoàn thành.
-  const earlierUnfinished = progressState?.days.find(
-    (entry) => entry.dayNumber < dayNumber && entry.status !== 'COMPLETED',
+  const current = states.get(dayNumber);
+
+  const status = current?.status;
+
+  const incomplete =
+    !plan || !validProgress || !status;
+
+  const active =
+    !!plan &&
+    !!validProgress &&
+    overview.status === 'ACTIVE' &&
+    plan.status !== 'COMPLETED' &&
+    plan.status !== 'CANCELLED' &&
+    progress.status !== 'COMPLETED' &&
+    progress.status !== 'CANCELLED';
+
+  const allowedDays = active
+    ? days.filter(
+      (d) =>
+        states.get(d.dayNumber)?.status ===
+        'NOT_STARTED',
+    )
+    : [];
+
+  const editable =
+    active && status === 'NOT_STARTED';
+
+  const earlier = days.find(
+    (d) =>
+      d.dayNumber < dayNumber &&
+      states.get(d.dayNumber)?.status !==
+      'COMPLETED',
   );
 
-  // Kiểm tra ngày khác đang được thực hiện.
-  const anotherRunning = progressState?.days.find(
-    (entry) => entry.dayNumber !== dayNumber && entry.status === 'IN_PROGRESS',
+  const another = days.find(
+    (d) =>
+      d.dayNumber !== dayNumber &&
+      states.get(d.dayNumber)?.status ===
+      'IN_PROGRESS',
   );
 
-  const startBlockedReason =
-    executionStatus === 'NOT_STARTED'
-      ? earlierUnfinished
-        ? `Bạn cần hoàn thành Ngày ${earlierUnfinished.dayNumber} trước.`
-        : anotherRunning
-          ? `Ngày ${anotherRunning.dayNumber} đang thực hiện. Hãy hoàn thành ngày đó trước.`
-          : null
-      : null;
-
-  // Đường dẫn trang bản đồ của ngày.
-  const liveUrl = validPlanId ? `${liveMapPath(dayNumber)}?planId=${planId}` : CLIENT_ROUTES.TRIPS;
+  const blocked = incomplete
+    ? 'Chưa lấy đủ trạng thái chuyến đi. Hãy thử tải lại.'
+    : !active
+      ? 'Chuyến đi hiện không thể bắt đầu hoặc chỉnh sửa.'
+      : status === 'CANCELLED'
+        ? 'Ngày tham quan đã bị hủy.'
+        : status === 'NOT_STARTED' && earlier
+          ? `Bạn cần hoàn thành Ngày ${earlier.dayNumber} trước.`
+          : status === 'NOT_STARTED' && another
+            ? `Hãy hoàn thành Ngày ${another.dayNumber} đang thực hiện trước.`
+            : null;
 
   // ====================================================
-  // BẮT ĐẦU / TIẾP TỤC NGÀY THAM QUAN
+  // NGÀY KHÔNG TỒN TẠI
   // ====================================================
 
-  const todayLocalIso = () => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  };
+  if (!day) {
+    return (
+      <>
+        <PageBar
+          title="Chi tiết lịch trình"
+          subtitle={overview.destination}
+          backTo={overviewUrl}
+        />
 
-  const addDaysIso = (iso: string, offsetDays: number) => {
-    const [y, m, d] = iso.split('-').map(Number);
-    const dt = new Date(y, (m || 1) - 1, (d || 1) + offsetDays);
-    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-  };
+        <section
+          className={card + ' space-y-3 text-center'}
+        >
+          <h2 className="font-bold">
+            Không tìm thấy ngày {dayNumber}
+          </h2>
 
-  const executeBeginDay = async () => {
-    if (!validPlanId || !validDayNumber || starting) return;
+          <p>
+            Ngày này không thuộc lịch trình đang
+            hoạt động.
+          </p>
+
+          <Link
+            className={primary}
+            to={overviewUrl}
+          >
+            Xem tất cả các ngày
+          </Link>
+        </section>
+      </>
+    );
+  }
+
+  // ====================================================
+  // PHÂN LOẠI HOẠT ĐỘNG
+  // ====================================================
+
+  const travel = getDayTravel(day);
+
+  const scheduledIds = new Set(
+    travel.scheduled.map((a) => a.itemId),
+  );
+
+  const pendingIds = new Set(
+    travel.unscheduled.map((a) => a.itemId),
+  );
+
+  const other = [...day.activities]
+    .sort((a, b) => a.itemOrder - b.itemOrder)
+    .filter(
+      (a) =>
+        !scheduledIds.has(a.itemId) &&
+        !pendingIds.has(a.itemId),
+    );
+
+  const groups = [
+    {
+      title: 'Đã xếp giờ',
+      items: travel.scheduled,
+      scheduled: true,
+    },
+    {
+      title: 'Điểm chờ xếp giờ',
+      items: travel.unscheduled,
+      scheduled: false,
+    },
+    {
+      title: 'Hoạt động khác',
+      items: other,
+      scheduled: false,
+    },
+  ];
+
+  // Không lặp lại cảnh báo của ngày hoặc
+  // cảnh báo khu vực trong từng thẻ hoạt động.
+
+  const hidden = new Set([
+    ...areas.keys(),
+
+    ...messages(day.warnings ?? day.notes),
+  ]);
+
+  const execution = new Map(
+    (current?.activities ?? []).map(
+      (a) => [a.itemId, a.status],
+    ),
+  );
+
+  const distance = formatDistance(
+    travel.totalTravelDistanceMeters,
+  );
+
+  const title =
+    day.title?.trim() || `Ngày ${dayNumber}`;
+
+  // ====================================================
+  // BẮT ĐẦU NGÀY DU LỊCH
+  // ====================================================
+
+  async function executeBeginDay() {
+    if (
+      starting ||
+      blocked ||
+      status !== 'NOT_STARTED'
+    ) {
+      return;
+    }
+
     setStarting(true);
+
     try {
-      await tripFlowApi.startTripDay(planId, dayNumber);
+      await tripFlowApi.startTripDay(
+        overview.planId,
+        dayNumber,
+      );
+
       navigate(liveUrl);
-    } catch (caught) {
-      showNotice(errorMessage(caught));
+    } catch (e) {
+      showNotice(errorMessage(e));
+
       try {
-        const latest = await tripFlowApi.tripProgress(planId);
-        setProgressState(latest);
+        const latest =
+          await tripFlowApi.tripProgress(
+            overview.planId,
+          );
+
+        setProgress(latest);
       } catch {
-        // Thông báo lỗi trước đã được hiển thị.
+        setProgress(null);
       }
     } finally {
       setStarting(false);
     }
-  };
+  }
 
-  const beginDay = () => {
-    if (!validPlanId || !validDayNumber || starting) {
+  function beginDay() {
+    if (
+      starting ||
+      status === 'COMPLETED'
+    ) {
       return;
     }
 
-    // Ngày trước chưa hoàn thành.
-    if (startBlockedReason) {
-      showNotice(startBlockedReason);
+    if (blocked) {
+      showNotice(blocked);
       return;
     }
 
-    // Ngày đã bắt đầu: chuyển thẳng sang bản đồ Goong.
-    if (executionStatus === 'IN_PROGRESS') {
+    if (status === 'IN_PROGRESS') {
       navigate(liveUrl);
       return;
     }
 
-    // Ngày đã hoàn thành.
-    if (executionStatus === 'COMPLETED') {
-      return;
-    }
-
-    // Nếu bắt đầu sớm hơn ngày dự kiến → hiện hộp thoại xác nhận trước khi gọi BE.
-    const today = todayLocalIso();
-    if (currentDay?.visitDate && today < currentDay.visitDate) {
-      setConfirmEarlyStart(true);
+    if (
+      day.visitDate &&
+      day.visitDate > localDate()
+    ) {
+      setEarly(true);
       return;
     }
 
     void executeBeginDay();
-  };
+  }
 
   // ====================================================
-  // CHIA SẺ LỊCH TRÌNH NGÀY
+  // CHIA SẺ LỊCH TRÌNH
   // ====================================================
 
-  const shareDay = async () => {
-    if (!overview || !currentDay) return;
-
-    const title = `${overview.itineraryTitle} — Ngày ${currentDay.dayNumber}`;
+  async function shareDay() {
+    const title =
+      `${overview.itineraryTitle} — Ngày ${dayNumber}`;
 
     const text = [
       title,
-      `Ngày tham quan: ${formatDate(currentDay.visitDate)}`,
-      ...activities.map(
-        (item) => `${formatTime(item.startTime)}–${formatTime(item.endTime)}: ${item.placeName}`,
-      ),
-      `Chi phí dự kiến: ${formatMoney(currentDay.estimatedCost, currency)}`,
+
+      `Ngày tham quan: ${formatDate(day.visitDate)}`,
+
+      ...groups
+        .filter((g) => g.items.length)
+        .flatMap((g) => [
+          g.title,
+
+          ...g.items.map(
+            (a) =>
+              `${slot(a)}: ${a.placeName}`,
+          ),
+        ]),
+
+      travelText(travel),
+
+      `Chi phí dự kiến: ${formatMoney(
+        day.estimatedCost,
+        overview.currency,
+      )}`,
     ].join('\n');
 
     try {
@@ -534,373 +1141,588 @@ export default function ItineraryDetailPage() {
           title,
           text,
         });
-      } else if (navigator.clipboard?.writeText) {
+      } else if (
+        navigator.clipboard?.writeText
+      ) {
         await navigator.clipboard.writeText(text);
 
-        showNotice('Đã sao chép nội dung lịch trình ngày.');
+        showNotice(
+          'Đã sao chép nội dung lịch trình ngày.',
+        );
       } else {
-        showNotice('Trình duyệt không hỗ trợ chia sẻ hoặc sao chép.');
+        showNotice(
+          'Trình duyệt không hỗ trợ chia sẻ hoặc sao chép.',
+        );
       }
-    } catch (caught) {
-      if (!(caught instanceof DOMException && caught.name === 'AbortError')) {
-        showNotice('Không thể chia sẻ nội dung lúc này.');
+    } catch (e) {
+      if (
+        !(
+          e instanceof DOMException &&
+          e.name === 'AbortError'
+        )
+      ) {
+        showNotice(
+          'Không thể chia sẻ nội dung lúc này.',
+        );
       }
     }
-  };
+  }
 
   // ====================================================
   // GIAO DIỆN
   // ====================================================
 
   return (
-    <div className="mx-auto max-w-3xl pb-28 md:pb-4">
-      {/* HEADER */}
-
+    <>
       <PageBar
         title="Chi tiết lịch trình"
-        subtitle={overview?.destination}
+        subtitle={overview.destination}
         backTo={overviewUrl}
         actions={
-          currentDay ? (
-            <BarIconButton
-              icon="share"
-              label="Chia sẻ lịch trình ngày"
-              onClick={() => void shareDay()}
-            />
-          ) : undefined
+          <BarIconButton
+            icon="share"
+            label="Chia sẻ lịch trình ngày"
+            onClick={() => void shareDay()}
+          />
         }
       />
 
-      {/* ĐANG TẢI */}
+      <div className="space-y-4 break-words text-sm text-slate-800">
+        {/* Thông tin tổng quan ngày */}
 
-      {loading && (
-        <div
-          role="status"
-          className="rounded-[20px] bg-white p-8 text-center text-[13px] text-[#0891B2]"
-        >
-          <span className="mx-auto mb-3 block h-8 w-8 animate-spin rounded-full border-2 border-[#C0F5FB] border-t-[#0891B2]" />
-          Đang tải lịch trình ...
-        </div>
-      )}
+        <header className="space-y-3 rounded-2xl bg-cyan-50 p-5 text-cyan-950">
+          <p className="text-xs font-semibold">
+            Lịch trình · Phiên bản{' '}
+            {overview.versionNumber}
+          </p>
 
-      {/* LỖI API */}
+          <h1 className="text-xl font-extrabold">
+            {/^Ngày\s+\d+/i.test(title)
+              ? title
+              : `Ngày ${dayNumber} · ${title}`}
+          </h1>
 
-      {!loading && error && (
-        <div role="alert" className="rounded-[20px] border border-red-100 bg-red-50 p-5">
-          <p className="text-[13px] text-red-700">{error}</p>
+          <p>
+            {formatDate(day.visitDate)} ·{' '}
+            {overview.destination}
+          </p>
 
-          <div className="mt-4 flex flex-wrap gap-2">
-            {validPlanId && validDayNumber && (
-              <button
-                type="button"
-                onClick={() => setRetryCount((value) => value + 1)}
-                className="rounded-full bg-white px-4 py-2 text-[12px] font-bold text-[#0E7490]"
-              >
-                Thử lại
-              </button>
+          <p className="font-semibold">
+            {travel.scheduledCount} điểm đã xếp giờ
+
+            {travel.unscheduledCount > 0 &&
+              ` · ${travel.unscheduledCount} điểm chờ`}
+          </p>
+
+          <div className="rounded-xl bg-white p-3">
+            <p className="font-bold">
+              {travelText(travel)}
+            </p>
+
+            {distance && (
+              <p>
+                Quãng đường giữa các điểm đã
+                xếp giờ · {distance}
+              </p>
             )}
 
-            <Link
-              to={overviewUrl}
-              className="rounded-full bg-white px-4 py-2 text-[12px] font-bold text-[#0E7490]"
-            >
-              Về tổng quan
-            </Link>
+            <p className="mt-2 text-xs text-slate-600">
+              Chi phí ngày ·{' '}
+              {formatMoney(
+                day.estimatedCost,
+                overview.currency,
+              )}
+            </p>
+
+            <p className="text-xs text-slate-600">
+              Tổng chuyến đi ·{' '}
+              {formatMoney(
+                overview.totalEstimatedCost,
+                overview.currency,
+              )}
+            </p>
           </div>
-        </div>
-      )}
+        </header>
 
-      {/* NGÀY KHÔNG TỒN TẠI */}
+        {/* Điều hướng giữa các ngày */}
 
-      {!loading && !error && overview && !currentDay && (
-        <div className="rounded-[20px] bg-white p-8 text-center">
-          <Icon name="event_busy" className="text-[40px] text-[#92B4B8]" />
+        <nav
+          aria-label="Chọn ngày tham quan"
+          className="flex gap-2 overflow-x-auto pb-1"
+        >
+          {days.map((d) => (
+            <Link
+              key={d.dayId}
+              to={dayUrl(d.dayNumber)}
+              replace
+              aria-current={
+                d.dayNumber === dayNumber
+                  ? 'page'
+                  : undefined
+              }
+              className={
+                (d.dayNumber === dayNumber
+                  ? primary
+                  : secondary) + ' shrink-0'
+              }
+            >
+              Ngày {d.dayNumber}
 
-          <h2 className="mt-3 text-[16px] font-extrabold text-[#14364F]">
-            Không tìm thấy ngày {dayNumber}
+              {hasDayWarning(d, areas) && (
+                <Icon name="warning" />
+              )}
+            </Link>
+          ))}
+        </nav>
+
+        {saved && (
+          <p
+            role="status"
+            className="font-bold text-emerald-700"
+          >
+            Đã cập nhật lịch trình và cảnh báo.
+          </p>
+        )}
+
+        {/* Cảnh báo phân bổ địa điểm */}
+
+        <DayWarnings
+          day={day}
+          travel={travel}
+          areas={areas}
+          days={days}
+          editable={editable}
+          overviewUrl={overviewUrl}
+          dayUrl={dayUrl}
+        />
+
+        {/* Không sửa lịch khi chưa lấy đủ trạng thái */}
+
+        {incomplete && (
+          <div className={warning}>
+            Chưa lấy đủ trạng thái chuyến đi.
+            Bạn vẫn có thể xem lịch trình.{' '}
+
+            <button
+              type="button"
+              className={secondary}
+              onClick={() => reload()}
+            >
+              Thử tải lại
+            </button>
+          </div>
+        )}
+
+        {/* Cảnh báo thời tiết */}
+
+        <WeatherWarnings
+          itineraryId={overview.itineraryId}
+          day={day}
+          allowed={allowedDays}
+          editable={editable && !starting}
+          applied={() => reload(true)}
+        />
+
+        {/* Danh sách hoạt động */}
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-extrabold">
+            Các hoạt động trong ngày
           </h2>
 
-          <p className="mt-2 text-[12px] text-[#72818C]">
-            Ngày này không thuộc lịch trình đang hoạt động.
-          </p>
-
-          <Link
-            to={overviewUrl}
-            className="mt-4 inline-flex rounded-full bg-[#0E7490] px-5 py-3 text-[12px] font-bold text-white"
-          >
-            Xem tất cả các ngày
-          </Link>
+          <span>
+            {day.activities.length} hoạt động
+          </span>
         </div>
-      )}
 
-      {/* NỘI DUNG LỊCH TRÌNH */}
-
-      {!loading && !error && overview && currentDay && (
-        <>
-          {/* THÔNG TIN NGÀY */}
-
-          <div className="rounded-[20px] bg-[#DCF7FA] p-4">
-            <p className="flex items-center gap-1 text-[11px] font-semibold text-[#0E7490]">
-              <Icon name="event_note" className="text-[17px]" />
-              Lịch trình · Phiên bản {overview.versionNumber}
-            </p>
-
-            <h1 className="mt-2 text-[20px] font-extrabold text-[#14364F]">
-              {(() => {
-                const rawTitle = currentDay.title?.trim() ?? '';
-                const defaultLabel = `Ngày ${currentDay.dayNumber}`;
-                if (
-                  !rawTitle ||
-                  rawTitle.toLocaleLowerCase('vi') === defaultLabel.toLocaleLowerCase('vi')
-                ) {
-                  return `${defaultLabel} · ${overview.destination}`;
-                }
-                return `${defaultLabel}: ${rawTitle}`;
-              })()}
-            </h1>
-
-            <p className="mt-1 text-[12px] text-[#617388]">
-              {formatDate(currentDay.visitDate)}
-              {' · '}
-              {activities.length} hoạt động
-            </p>
-
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-white/90 px-3 py-1.5 text-[11px] font-bold text-[#0E7490]">
-                Chi phí ngày: {formatMoney(currentDay.estimatedCost, currency)}
-              </span>
-
-              <span className="rounded-full bg-white/90 px-3 py-1.5 text-[11px] font-bold text-[#506775]">
-                Tổng chuyến đi: {formatMoney(overview.totalEstimatedCost, currency)}
-              </span>
-            </div>
-
-            {currentDay.notes && (
-              <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">
-                <Icon
-                  name="warning"
-                  className="shrink-0 text-[20px] text-amber-600"
-                />
-
-                <div>
-                  <p className="font-bold">
-                    Lưu ý về lịch trình
-                  </p>
-
-                  <p className="mt-1 whitespace-pre-line">
-                    {currentDay.notes}
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* CHỌN NGÀY */}
-
-          <div
-            className="-mx-4 mb-5 mt-5 flex gap-2 overflow-x-auto px-4"
-            role="tablist"
-            aria-label="Chọn ngày tham quan"
-          >
-            {days.map((day) => (
-              <Link
-                key={day.dayId}
-                to={dayUrl(day.dayNumber)}
-                replace
-                role="tab"
-                aria-selected={day.dayNumber === dayNumber}
-                className={`flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-3 text-[12px] font-extrabold transition-all duration-150 active:scale-95 ${
-                  day.dayNumber === dayNumber
-                    ? 'bg-[#0E7490] text-white shadow-sm'
-                    : 'bg-[#F0F1FF] text-[#667895] hover:bg-[#E2E6FF] hover:text-[#14364F]'
-                }`}
-              >
-                <Icon name="today" className="text-[16px]" />
-                Ngày {day.dayNumber}
-              </Link>
-            ))}
-          </div>
-
-          {/* CẢNH BÁO THỜI TIẾT */}
-
-          {overview.itineraryId && (
-            <WeatherImpactBanner
-              itineraryId={overview.itineraryId}
-              items={dayImpactItems}
-              onApplied={() => {
-                setWeatherVersion((version) => version + 1);
-                setRetryCount((count) => count + 1);
-              }}
-            />
-          )}
-
-          {/* DANH SÁCH HOẠT ĐỘNG */}
-
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[17px] font-extrabold text-[#14364F]">Các hoạt động trong ngày</h2>
-
-            <span className="text-[11px] font-semibold text-[#0891B2]">
-              {activities.length} hoạt động
-            </span>
-          </div>
-
-          {activities.length === 0 ? (
-            <div className="rounded-[18px] bg-white p-6 text-center text-[12px] text-[#72818C]">
-              Ngày này chưa có hoạt động được sắp xếp.
-            </div>
-          ) : (
-            <ol>
-              {activities.map((activity, index) => (
-                <ActivityCard
-                  key={activity.itemId}
-                  activity={activity}
-                  index={index}
-                  isLast={index === activities.length - 1}
-                  currency={currency}
-                  executionStatus={activityStatuses.get(activity.itemId)}
-                />
-              ))}
-            </ol>
-          )}
-
-          {/* LƯU Ý */}
-
-          <p className="mt-4 rounded-xl bg-[#F5F7FC] px-4 py-3 text-[11px] leading-5 text-[#72818C]">
-            Giờ tham quan, thời gian di chuyển và chi phí do ước tính. Lịch trình được sắp bằng
-            thuật toán, không phải AI.
+        {!day.activities.length && (
+          <p className={card + ' text-center'}>
+            Ngày này chưa có hoạt động được sắp xếp.
           </p>
+        )}
 
-          {/* ====================================== */}
-          {/* BẮT ĐẦU CHUYẾN ĐI THEO NGÀY             */}
-          {/* ====================================== */}
-
-          <section className="mt-5 rounded-[20px] border border-[#BBE9EE] bg-[#F0FAFB] p-4">
-            <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#DCF5F8] text-[#0891B2]">
-                <Icon name="navigation" className="text-[23px]" />
-              </span>
-
-              <div className="min-w-0 flex-1">
-                <h3 className="text-[14px] font-extrabold text-[#14364F]">
-                  {executionStatus === 'COMPLETED'
-                    ? `Đã hoàn thành Ngày ${dayNumber}`
-                    : executionStatus === 'IN_PROGRESS'
-                      ? `Tiếp tục hành trình Ngày ${dayNumber}`
-                      : `Bắt đầu chuyến đi — Ngày ${dayNumber}`}
+        {groups.map(
+          (g) =>
+            g.items.length > 0 && (
+              <section
+                key={g.title}
+                className="space-y-3"
+              >
+                <h3
+                  className={
+                    g.scheduled
+                      ? 'font-bold text-cyan-900'
+                      : 'font-bold text-amber-900'
+                  }
+                >
+                  {g.title} · {g.items.length}
                 </h3>
 
-                <p className="mt-1 text-[11px] leading-5 text-[#617388]">
-                  {executionStatus === 'COMPLETED'
-                    ? 'Tiến độ của ngày này đã được lưu vào tài khoản.'
-                    : 'Lấy GPS từ trình duyệt và chỉ đường đến từng địa điểm bằng Goong Maps. Tiến độ được lưu trên SmartTravel.'}
+                {g.title === 'Điểm chờ xếp giờ' && (
+                  <div className={warning}>
+                    Các điểm dưới đây vẫn được giữ
+                    trong lịch trình nhưng chưa được
+                    tính vào tuyến đã xếp giờ.
+
+                    {editable && (
+                      <p className="mt-2">
+                        <Link
+                          className="font-bold underline"
+                          to={overviewUrl}
+                        >
+                          Về tổng quan để xếp giờ
+                        </Link>
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                <ol className="space-y-3">
+                  {g.items.map((a, i) => (
+                    <ActivityCard
+                      key={a.itemId}
+                      activity={a}
+                      index={i}
+                      fromPrevious={
+                        g.scheduled && i > 0
+                      }
+                      currency={overview.currency}
+                      status={execution.get(
+                        a.itemId,
+                      )}
+                      hidden={hidden}
+                    />
+                  ))}
+                </ol>
+              </section>
+            ),
+        )}
+
+        <p className="rounded-xl bg-slate-100 p-3 text-xs leading-5 text-slate-600">
+          Thời gian, khoảng cách di chuyển và chi
+          phí là các giá trị ước tính. Tổng di chuyển
+          chỉ tính giữa những điểm đã xếp giờ.
+        </p>
+
+        {/* Bắt đầu hoặc tiếp tục ngày tham quan */}
+
+        <section className={card + ' space-y-3'}>
+          <h3 className="flex items-center gap-2 font-extrabold">
+            <Icon
+              name={
+                status === 'COMPLETED'
+                  ? 'check_circle'
+                  : 'navigation'
+              }
+            />
+
+            {status === 'COMPLETED'
+              ? `Đã hoàn thành Ngày ${dayNumber}`
+              : status === 'IN_PROGRESS'
+                ? `Tiếp tục hành trình Ngày ${dayNumber}`
+                : `Bắt đầu chuyến đi — Ngày ${dayNumber}`}
+          </h3>
+
+          {status === 'COMPLETED' ? (
+            <p className="font-semibold text-emerald-700">
+              Tiến độ của ngày đã được lưu vào
+              tài khoản.
+            </p>
+          ) : (
+            <>
+              {travel.unscheduledCount > 0 && (
+                <p className={warning}>
+                  Ngày này còn{' '}
+                  {travel.unscheduledCount} điểm
+                  chưa xếp giờ. Hãy kiểm tra lại
+                  lịch trước khi bắt đầu.
                 </p>
-              </div>
-            </div>
-
-            {/* NẾU NGÀY ĐÃ HOÀN THÀNH */}
-
-            {executionStatus === 'COMPLETED' ? (
-              <div className="mt-3 flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-[12px] font-bold text-[#0891B2]">
-                <Icon name="check_circle" className="text-[20px]" />
-                Ngày tham quan đã hoàn thành
-              </div>
-            ) : (
-              /* NÚT BẮT ĐẦU HOẶC TIẾP TỤC */
+              )}
 
               <button
                 type="button"
-                onClick={() => void beginDay()}
-                disabled={starting || Boolean(startBlockedReason)}
-                className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0E7490] px-4 text-[13px] font-extrabold text-white transition hover:bg-[#0E7490] disabled:cursor-wait disabled:opacity-60"
+                onClick={beginDay}
+                className={primary + ' w-full'}
+                disabled={
+                  starting ||
+                  !!blocked ||
+                  (status !== 'NOT_STARTED' &&
+                    status !== 'IN_PROGRESS')
+                }
               >
                 <Icon
-                  name={starting ? 'progress_activity' : 'navigation'}
-                  className="text-[20px]"
+                  name={
+                    starting
+                      ? 'hourglass_empty'
+                      : blocked
+                        ? 'lock'
+                        : 'navigation'
+                  }
                 />
 
                 {starting
                   ? 'Đang bắt đầu ngày...'
-                  : executionStatus === 'IN_PROGRESS'
+                  : status === 'IN_PROGRESS'
                     ? 'Tiếp tục chỉ đường Goong Maps'
                     : `Bắt đầu chuyến đi — Ngày ${dayNumber}`}
               </button>
-            )}
 
-            {/* NGÀY CHƯA ĐỦ ĐIỀU KIỆN BẮT ĐẦU */}
+              {blocked && (
+                <p
+                  role="status"
+                  className="text-xs font-semibold text-amber-800"
+                >
+                  {blocked}
+                </p>
+              )}
 
-            {startBlockedReason && (
-              <p className="mt-2 text-center text-[11px] font-semibold text-[#BE5B46]">
-                {startBlockedReason}
+              <p className="text-xs text-slate-600">
+                Chỉ đường sử dụng Goong Maps.
+                GPS cần quyền vị trí và kết nối
+                HTTPS hoặc localhost.
               </p>
-            )}
+            </>
+          )}
+        </section>
 
-            {/* LƯU Ý GPS */}
+        {/* Ngày trước và ngày tiếp theo */}
 
-            <p className="mt-2 text-center text-[10px] text-[#72818C]">
-              GPS cần quyền vị trí và kết nối HTTPS hoặc localhost.
-            </p>
-          </section>
+        <div className="flex flex-wrap gap-2">
+          {previous && (
+            <Link
+              to={dayUrl(previous.dayNumber)}
+              className={secondary + ' flex-1'}
+            >
+              <Icon name="chevron_left" />
 
-          {/* ĐIỀU HƯỚNG NGÀY TRƯỚC / NGÀY SAU */}
+              Ngày trước
+            </Link>
+          )}
 
-          <div className="mt-5 flex flex-wrap gap-2">
-            {previousDay && (
-              <Link
-                to={dayUrl(previousDay.dayNumber)}
-                className="flex h-12 flex-1 items-center justify-center gap-1 rounded-full bg-[#EFF0FF] px-4 text-[12px] font-extrabold text-[#14364F]"
-              >
-                <Icon name="chevron_left" className="text-[18px]" />
-                Ngày trước
-              </Link>
-            )}
+          <Link
+            to={
+              next
+                ? dayUrl(next.dayNumber)
+                : overviewUrl
+            }
+            className={primary + ' flex-1'}
+          >
+            {next
+              ? 'Ngày tiếp theo'
+              : 'Về tổng quan'}
 
-            {nextDay ? (
-              <Link
-                to={dayUrl(nextDay.dayNumber)}
-                className="flex h-12 flex-1 items-center justify-center gap-1 rounded-full bg-[#0E7490] px-4 text-[12px] font-extrabold text-white"
-              >
-                Ngày tiếp theo
-                <Icon name="arrow_forward" className="text-[18px]" />
-              </Link>
-            ) : (
-              <Link
-                to={overviewUrl}
-                className="flex h-12 flex-1 items-center justify-center gap-1 rounded-full bg-[#0E7490] px-4 text-[12px] font-extrabold text-white"
-              >
-                Về tổng quan
-                <Icon name="arrow_forward" className="text-[18px]" />
-              </Link>
-            )}
-          </div>
-        </>
+            <Icon name="arrow_forward" />
+          </Link>
+        </div>
+      </div>
+
+      {/* Xác nhận bắt đầu chuyến đi sớm */}
+
+      {early && (
+        <ConfirmDialog
+          title={
+            dayNumber === 1
+              ? 'Bắt đầu chuyến đi sớm?'
+              : `Bắt đầu Ngày ${dayNumber} sớm?`
+          }
+          message={
+            dayNumber === 1
+              ? `Dự kiến khởi hành ngày ${formatDate(day.visitDate)}. Nếu bắt đầu ngay hôm nay, lịch sẽ chuyển sang ${formatDate(localDate())} – ${formatDate(localDate(Math.max(0, days.length - 1)))}.`
+              : `Ngày ${dayNumber} dự kiến vào ${formatDate(day.visitDate)}. Bạn có muốn bắt đầu ngay hôm nay?`
+          }
+          confirmLabel="Bắt đầu ngay"
+          cancelLabel="Hủy"
+          onConfirm={() => void executeBeginDay()}
+          onClose={() => setEarly(false)}
+        />
       )}
 
-      {confirmEarlyStart &&
-        currentDay &&
-        (() => {
-          const today = todayLocalIso();
-          const isFirstDay = dayNumber === 1;
-          const shiftedEnd = addDaysIso(today, Math.max(0, days.length - 1));
-          return (
-            <ConfirmDialog
-              title={isFirstDay ? 'Bắt đầu chuyến đi sớm?' : `Bắt đầu Ngày ${dayNumber} sớm?`}
-              message={
-                isFirstDay
-                  ? `Chuyến đi dự kiến khởi hành vào ${formatDate(currentDay.visitDate)}. Nếu bắt đầu ngay hôm nay (${formatDate(today)}), toàn bộ lịch trình sẽ tự cập nhật sang ${formatDate(today)} – ${formatDate(shiftedEnd)} để đồng bộ dự báo thời tiết.`
-                  : `Ngày ${dayNumber} dự kiến vào ${formatDate(currentDay.visitDate)}. Bạn có chắc muốn bắt đầu sớm ngay hôm nay không?`
-              }
-              confirmLabel={isFirstDay ? 'Bắt đầu ngay hôm nay' : 'Bắt đầu ngay'}
-              cancelLabel="Hủy"
-              onConfirm={() => {
-                setConfirmEarlyStart(false);
-                void executeBeginDay();
-              }}
-              onClose={() => setConfirmEarlyStart(false)}
-            />
-          );
-        })()}
-
       <NoticeToast message={notice} />
+    </>
+  );
+}
+
+// ======================================================
+// TẢI DỮ LIỆU TỪ BACKEND
+// ======================================================
+
+function DetailLoader({
+                        planId,
+                        dayNumber,
+                      }: {
+  planId: number;
+  dayNumber: number;
+}) {
+  const validPlan =
+    Number.isSafeInteger(planId) &&
+    planId > 0;
+
+  const valid =
+    validPlan &&
+    Number.isSafeInteger(dayNumber) &&
+    dayNumber > 0;
+
+  const overviewUrl = validPlan
+    ? `${CLIENT_ROUTES.ITINERARY}?planId=${planId}`
+    : CLIENT_ROUTES.TRIPS;
+
+  const [data, setData] =
+    useState<Data | null>(null);
+
+  const [error, setError] = useState('');
+
+  const [revision, setRevision] =
+    useState(0);
+
+  const [saved, setSaved] =
+    useState(false);
+
+  function reload(changed = false) {
+    setData(null);
+    setError('');
+
+    if (changed) {
+      setSaved(true);
+    }
+
+    setRevision((n) => n + 1);
+  }
+
+  useEffect(() => {
+    if (!valid) return;
+
+    let active = true;
+
+    Promise.all([
+      tripFlowApi.overview(planId),
+
+      tripFlowApi
+        .plan(planId)
+        .catch(() => null),
+
+      tripFlowApi
+        .tripProgress(planId)
+        .catch(() => null),
+    ])
+      .then(([overview, plan, progress]) => {
+        if (!active) return;
+
+        if (overview.planId !== planId) {
+          throw new Error(
+            'Lịch trình không thuộc kế hoạch đã chọn.',
+          );
+        }
+
+        setData({
+          overview,
+          plan,
+          progress,
+        });
+      })
+      .catch((e) => {
+        if (!active) return;
+
+        setError(
+          e instanceof ClientApiError &&
+          e.status === 404
+            ? 'Không tìm thấy lịch trình đang hoạt động.'
+            : errorMessage(e),
+        );
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [valid, planId, revision]);
+
+  return (
+    <div className="mx-auto max-w-3xl pb-28 md:pb-4">
+      {valid && data ? (
+        <DetailView
+          data={data}
+          dayNumber={dayNumber}
+          overviewUrl={overviewUrl}
+          reload={reload}
+          saved={saved}
+        />
+      ) : (
+        <>
+          <PageBar
+            title="Chi tiết lịch trình"
+            backTo={overviewUrl}
+          />
+
+          {!valid || error ? (
+            <div
+              className={card + ' space-y-3'}
+              role="alert"
+            >
+              <p>
+                {!valid
+                  ? 'Thiếu mã kế hoạch hoặc số ngày hợp lệ.'
+                  : error}
+              </p>
+
+              {saved && (
+                <p>
+                  Thay đổi đã được lưu. Hãy tải
+                  lại để xem lịch mới.
+                </p>
+              )}
+
+              {valid && (
+                <button
+                  type="button"
+                  className={secondary}
+                  onClick={() => reload()}
+                >
+                  Thử lại
+                </button>
+              )}
+
+              <Link
+                className={primary}
+                to={overviewUrl}
+              >
+                Về tổng quan
+              </Link>
+            </div>
+          ) : (
+            <p
+              className={card + ' text-center'}
+              role="status"
+            >
+              Đang tải lịch trình...
+            </p>
+          )}
+        </>
+      )}
     </div>
+  );
+}
+
+// ======================================================
+// COMPONENT CHÍNH
+// ======================================================
+
+export default function ItineraryDetailPage() {
+  const { day } = useParams<{
+    day: string;
+  }>();
+
+  const [params] = useSearchParams();
+
+  const planId = Number(
+    params.get('planId'),
+  );
+
+  const dayNumber = Number(day);
+
+  return (
+    <DetailLoader
+      key={`${planId}-${dayNumber}`}
+      planId={planId}
+      dayNumber={dayNumber}
+    />
   );
 }

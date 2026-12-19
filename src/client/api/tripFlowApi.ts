@@ -1,20 +1,14 @@
 import { clientRequest } from './http';
 
-/**
- * Luồng Smart Travel:
- * Tạo Travel Plan -> lấy địa điểm ứng viên -> chọn địa điểm
- * -> Backend tự xếp lịch -> xem lịch trình và chi phí.
- *
- * Mọi endpoint đều dùng clientRequest để gửi Bearer Token của Traveller.
- * API_URL đã được cấu hình trong src/services/config.ts.
- */
-
+// Kế hoạch và sở thích du lịch
 export type TravelPace = 'RELAXED' | 'BALANCED' | 'PACKED';
 
 export type PlanStatus = 'DRAFT' | 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 
 export type TripTransport = 'walk' | 'car' | 'motorbike';
-export type DiningStyle = 'VEGETARIAN' | 'LOCAL' | 'INTERNATIONAL' | 'SEAFOOD' | 'BUFFET' | 'FAST_FOOD' | 'PASTRIES';
+
+export type DiningStyle =
+  'VEGETARIAN' | 'LOCAL' | 'INTERNATIONAL' | 'SEAFOOD' | 'BUFFET' | 'FAST_FOOD' | 'PASTRIES';
 
 export interface TripRecommendationOptions {
   provinceCodes: string[];
@@ -31,7 +25,7 @@ export interface CreateTravelPlanInput {
   title: string;
   destination: string;
 
-  /** Ngày dạng yyyy-MM-dd */
+  /** Ngày theo định dạng yyyy-MM-dd. */
   startDate: string;
   endDate: string;
 
@@ -39,14 +33,10 @@ export interface CreateTravelPlanInput {
   currency: string;
   groupSize: number;
   description: string | null;
-
-  /** Mã danh mục con */
   categoryCodes: string[];
-
-  /** Mã sở thích */
   interestCodes?: string[];
 
-  /** Mã đáp án của 4 câu hỏi cá nhân hóa chuyến đi. */
+  /** Mã đáp án cho các câu hỏi cá nhân hóa chuyến đi. */
   experiencePreferences?: string[];
 
   travelPace: TravelPace;
@@ -63,11 +53,17 @@ export interface TravelPlanResponse extends CreateTravelPlanInput {
   allowedNextStatuses: PlanStatus[];
   createdAt: string;
   updatedAt: string;
-  /** Tổng chi phí Backend tính từ lịch trình ACTIVE; null nếu chưa có lịch trình. Khác với budget. */
+
+  /** Chi phí dự kiến của lịch trình ACTIVE. */
   estimatedCost: number | null;
-  /** Ảnh bìa tối đa 5 địa điểm đã chọn, ưu tiên cao nhất trước — cho dải ảnh tự chuyển. */
+
+  /** Tối đa 5 ảnh bìa theo thứ tự ưu tiên. */
   coverImageUrls: string[];
 }
+
+// ==========================================================
+// ĐỊA ĐIỂM VÀ GỢI Ý AI
+// ==========================================================
 
 export interface TripPlace {
   transportSuggestion?: 'CAR' | 'MOTORBIKE' | 'BOTH' | null;
@@ -118,13 +114,12 @@ export interface AiRecommendedPlace {
   longitude: number | null;
   score: number;
   breakdown: AiScoreBreakdown;
-  /** Độ phù hợp 0–100 */
+
+  /** Độ phù hợp từ 0 đến 100. */
   matchPercent?: number;
-  /** Rất phù hợp / Phù hợp / Có thể bạn thích */
+
   matchLabel?: string;
-  /** Lý do gợi ý (tối đa 4) */
   reasons?: string[];
-  /** Lưu ý: chi phí cao, phải leo trèo… */
   cautions?: string[];
 }
 
@@ -137,7 +132,10 @@ export interface AiRecommendationResponse {
   warnings: string[];
 }
 
-export function toAiTripPlace(place: AiRecommendedPlace, destination: string): TripPlace {
+export function toAiTripPlace(
+  place: AiRecommendedPlace,
+  destination: string,
+): TripPlace {
   return {
     placeId: place.placeId,
     name: place.name,
@@ -169,6 +167,10 @@ export interface SelectedPlacesResponse {
   places: TripPlace[];
 }
 
+// ==========================================================
+// TẠO LỊCH TRÌNH
+// ==========================================================
+
 export interface GenerateItineraryInput {
   title?: string;
   notes?: string;
@@ -176,6 +178,7 @@ export interface GenerateItineraryInput {
   originLatitude?: number;
   originLongitude?: number;
 }
+
 export interface ItineraryDay {
   dayId: number;
   dayNumber: number;
@@ -194,95 +197,204 @@ export interface GeneratedItinerary {
   startDate: string;
   endDate: string;
   days: ItineraryDay[];
-  /** Cảnh báo khi tạo lịch trình (quá nhiều/ít địa điểm, ngoài giờ mở cửa…); không chặn việc tạo. */
+
+  /** Cảnh báo do backend trả về khi tạo hoặc lấy lịch trình. */
   warnings?: string[];
 }
+
+// ==========================================================
+// THỐNG KÊ DI CHUYỂN TRONG NGÀY
+// ==========================================================
+
+export interface ItineraryTravelSummary {
+  /** Số hoạt động đã được xếp giờ. */
+  scheduledCount: number;
+
+  /** Số hoạt động chưa được xếp giờ. */
+  unscheduledCount: number;
+
+  /** Tổng số chặng di chuyển trong ngày. */
+  legCount: number;
+
+  /** Số chặng đã biết thời gian di chuyển. */
+  knownLegCount: number;
+
+  /** Số chặng chưa xác định được thời gian di chuyển. */
+  unknownLegCount: number;
+
+  /** Số chặng dài hơn 60 phút. */
+  longTravelCount: number;
+
+  /** Tổng số phút của các chặng đã biết thời gian. */
+  knownTravelMinutes: number;
+
+  /** null khi còn chặng chưa biết thời gian. */
+  totalTravelMinutes: number | null;
+
+  /** null khi chưa có chặng hoặc còn thiếu khoảng cách. */
+  totalTravelDistanceMeters: number | null;
+}
+
+// ==========================================================
+// CẢNH BÁO DI CHUYỂN GIỮA CÁC KHU VỰC XA NHAU
+// ==========================================================
+
+export interface ItineraryAreaWarning {
+  /** Nội dung cảnh báo. */
+  message: string;
+
+  /** Số thứ tự ngày trong chuyến đi, bắt đầu từ 1. */
+  dayNumbers: number[];
+}
+
+// ==========================================================
+// THÔNG TIN HOẠT ĐỘNG TRONG LỊCH TRÌNH
+// ==========================================================
 
 export interface ItineraryActivity {
   itemId: number;
   itemOrder: number;
+
   placeId: number;
   placeName: string;
   placeAddress: string | null;
   imageUrl?: string | null;
 
-  /**
-   * Tọa độ điểm đến.
-   * Không phải GPS hiện tại của Traveller.
-   */
+  /** Tọa độ địa điểm tham quan. */
   latitude: number | null;
   longitude: number | null;
 
+  /** Khung giờ tham quan. */
   startTime: string | null;
   endTime: string | null;
+
   estimatedCost: number | null;
+
   transportModeId: number | null;
   transportModeName: string | null;
+
+  /** Thời gian di chuyển từ địa điểm trước đó. */
   travelTimeMinutes: number | null;
+
+  /** Khoảng cách di chuyển tính bằng mét. */
   travelDistanceMeters?: number | null;
+
+  /** Ghi chú gốc, có thể chứa cả cảnh báo hệ thống. */
   notes: string | null;
+
   status: string;
+
+  /** Hoạt động đã có khung giờ hay chưa. */
+  hasTimeSlot: boolean;
+
+  /** Danh sách cảnh báo riêng của hoạt động. */
+  warnings: string[];
+
+  /** Ghi chú của người dùng sau khi tách cảnh báo. */
+  personalNotes: string | null;
 }
+
+// ==========================================================
+// THÔNG TIN TỔNG QUAN TỪNG NGÀY
+// ==========================================================
 
 export interface ItineraryOverviewDay extends ItineraryDay {
   estimatedCost: number;
+
   activities: ItineraryActivity[];
+
+  /** Danh sách cảnh báo chung của ngày. */
+  warnings: string[];
+
+  /** Ngày này có cảnh báo hay không. */
+  hasWarnings: boolean;
+
+  /** Thống kê thời gian và khoảng cách di chuyển. */
+  travelSummary: ItineraryTravelSummary;
 }
+
+// ==========================================================
+// THÔNG TIN TỔNG QUAN TOÀN BỘ LỊCH TRÌNH
+// ==========================================================
 
 export interface ItineraryOverview {
   itineraryId: number;
   planId: number;
   planTitle: string;
   destination: string;
+
   itineraryTitle: string;
   versionNumber: number;
   generationSource: string;
   status: string;
+
   currency: string;
   itineraryNotes: string | null;
+
   startDate: string;
   endDate: string;
+
   budget: number | null;
   totalEstimatedCost: number;
+
   days: ItineraryOverviewDay[];
+
+  /** Số ngày có ít nhất một cảnh báo chung hoặc cảnh báo hoạt động. */
+  warningDayCount: number;
+
+  /** Cảnh báo di chuyển lặp lại giữa các khu vực xa nhau. */
+  areaWarnings: ItineraryAreaWarning[];
 }
 
-/**
- * DTO quản lý hoạt động trong lịch trình.
- */
+// ==========================================================
+// QUẢN LÝ HOẠT ĐỘNG THEO NGÀY
+// ==========================================================
+
 export interface ItineraryItem {
   itemId: number;
   dayId: number;
   itemOrder: number;
+
   placeId: number;
   placeName: string;
+
   startTime: string | null;
   endTime: string | null;
+
   estimatedCost: number | null;
+
   transportModeId: number | null;
   transportModeName: string | null;
+
   travelTimeMinutes: number | null;
+
   notes: string | null;
   status: string;
 }
 
 export interface CreateItineraryItemInput {
   placeId: number;
+
   startTime?: string | null;
   endTime?: string | null;
+
   estimatedCost?: number | null;
   transportModeId?: number | null;
   travelTimeMinutes?: number | null;
+
   notes?: string | null;
 }
 
 export interface UpdateItineraryItemInput {
   placeId?: number | null;
+
   startTime?: string | null;
   endTime?: string | null;
+
   estimatedCost?: number | null;
   transportModeId?: number | null;
   travelTimeMinutes?: number | null;
+
   notes?: string | null;
   status?: string | null;
 }
@@ -291,51 +403,60 @@ export interface UpdateItineraryItemInput {
 // TRIP PROGRESS — TIẾN ĐỘ CHUYẾN ĐI
 // ==========================================================
 
-export type TripExecutionStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+export type TripExecutionStatus =
+  | 'NOT_STARTED'
+  | 'IN_PROGRESS'
+  | 'COMPLETED'
+  | 'CANCELLED';
 
-export type TripActivityStatus = 'PENDING' | 'COMPLETED' | 'SKIPPED';
+export type TripActivityStatus =
+  | 'PENDING'
+  | 'COMPLETED'
+  | 'SKIPPED';
 
-export type GoongVehicle = 'car' | 'bike' | 'taxi' | 'truck' | 'hd';
+export type GoongVehicle =
+  | 'car'
+  | 'bike'
+  | 'taxi'
+  | 'truck'
+  | 'hd';
 
-/**
- * Tiến độ của từng địa điểm.
- */
 export interface TripActivityProgress {
   activityProgressId: number | null;
   itemId: number;
   itemOrder: number;
+
   placeId: number;
   placeName: string;
+
   status: TripActivityStatus;
   completedAt: string | null;
   notes: string | null;
 }
 
-/**
- * Tiến độ của từng ngày.
- */
 export interface TripDayProgress {
   dayProgressId: number | null;
   dayId: number;
   dayNumber: number;
   visitDate: string;
   title: string;
+
   status: TripExecutionStatus;
   startedAt: string | null;
   completedAt: string | null;
+
   activities: TripActivityProgress[];
 }
 
-/**
- * Tiến độ toàn bộ chuyến đi.
- */
 export interface TripProgressResponse {
   progressId: number | null;
   planId: number;
   itineraryId: number;
+
   status: TripExecutionStatus;
   startedAt: string | null;
   completedAt: string | null;
+
   days: TripDayProgress[];
 }
 
@@ -343,48 +464,32 @@ export interface TripProgressResponse {
 // GOONG MAPS — CHỈ ĐƯỜNG
 // ==========================================================
 
-/**
- * Tuyến đường do Goong Directions API trả về.
- */
 export interface GoongRoute {
   distanceMeters: number;
   durationSeconds: number;
   distanceText: string | null;
   durationText: string | null;
 
-  /**
-   * Encoded polyline của tuyến đường.
-   * Frontend giải mã và vẽ trên MapLibre.
-   */
+  /** Chuỗi polyline được giải mã khi vẽ tuyến đường trên bản đồ. */
   polyline: string;
 
-  /**
-   * Chỉ dẫn từng bước rẽ theo thứ tự đi. Có thể rỗng khi Goong không trả về.
-   */
   steps?: GoongRouteStep[];
-
-  /** Các tuyến đường thay thế do Goong trả về khi bật alternatives=true */
   alternatives?: GoongRoute[];
 }
 
-/**
- * Một bước rẽ của tuyến. Điểm bắt đầu là nơi cần thực hiện chỉ dẫn.
- */
 export interface GoongRouteStep {
   instruction: string;
   maneuver: string | null;
   distanceMeters: number;
   durationSeconds: number;
   distanceText: string | null;
+
   startLatitude: number;
   startLongitude: number;
   endLatitude: number;
   endLongitude: number;
 }
 
-/**
- * Điểm đến tiếp theo cùng tuyến Goong.
- */
 export interface NextTripRoute {
   planId: number;
   itineraryId: number;
@@ -392,21 +497,21 @@ export interface NextTripRoute {
   dayNumber: number;
   itemId: number;
   itemOrder: number;
+
   placeId: number;
   placeName: string;
   placeAddress: string | null;
+
   destinationLatitude: number;
   destinationLongitude: number;
+
   vehicle: GoongVehicle;
   route: GoongRoute;
 
-  /** Khoảng cách đường chim bay từ GPS tới điểm đến (mét). */
+  /** Khoảng cách đường chim bay từ vị trí GPS đến điểm tiếp theo. */
   straightLineMeters?: number;
 
-  /** Backend thấy GPS đã nằm trong bán kính đến nơi. */
   arrived?: boolean;
-
-  /** Sai số GPS lớn nên vị trí chỉ mang tính tham khảo. */
   lowAccuracy?: boolean;
 }
 
@@ -414,10 +519,6 @@ export interface NextTripRoute {
 // TRIP FEEDBACK — ĐÁNH GIÁ CHUYẾN ĐI
 // ==========================================================
 
-/**
- * Đánh giá chuyến đi: 1-5 sao + nhận xét.
- * Chỉ khi kế hoạch COMPLETED, mỗi khách một lần cho mỗi kế hoạch.
- */
 export interface TripFeedbackResponse {
   feedbackId: number;
   planId: number;
@@ -432,26 +533,32 @@ export interface CreateTripFeedbackInput {
 }
 
 // ==========================================================
-// API PATHS
+// ĐƯỜNG DẪN API
 // ==========================================================
 
-const progressPath = (planId: number) => `/travel-plans/${planId}/trip-progress`;
+const progressPath = (planId: number) =>
+  `/travel-plans/${planId}/trip-progress`;
 
-const planPath = (planId: number) => `/travel-plans/${planId}`;
+const planPath = (planId: number) =>
+  `/travel-plans/${planId}`;
 
-const dayItemsPath = (dayId: number) => `/itinerary-days/${dayId}/items`;
+const dayItemsPath = (dayId: number) =>
+  `/itinerary-days/${dayId}/items`;
 
-const feedbackPath = (planId: number) => `${planPath(planId)}/feedback`;
+const feedbackPath = (planId: number) =>
+  `${planPath(planId)}/feedback`;
 
-/** GET /travel-plans/{planId}/partner-places: điểm do đối tác đã xác minh đăng ký. */
+// Địa điểm của đối tác đã xác minh
 export interface PartnerPlace {
   placeId: number;
   name: string;
   categoryCode: string | null;
   categoryName: string | null;
   address: string | null;
+
   latitude: number | null;
   longitude: number | null;
+
   coverUrl: string | null;
   rating: number | null;
   reviewCount: number;
@@ -474,115 +581,163 @@ export const tripFlowApi = {
       body: input,
     }),
 
-  plans: () => clientRequest<TravelPlanResponse[]>('/travel-plans'),
+  plans: () =>
+    clientRequest<TravelPlanResponse[]>('/travel-plans'),
 
-  plan: (planId: number) => clientRequest<TravelPlanResponse>(planPath(planId)),
+  plan: (planId: number) =>
+    clientRequest<TravelPlanResponse>(planPath(planId)),
 
   // ========================================================
   // 2. AI RECOMMENDATION
   // ========================================================
 
   recommendedPlaces: (planId: number) =>
-    clientRequest<AiRecommendationResponse>(`${planPath(planId)}/recommended-places`, {
-      timeoutMs: 60_000,
-    }),
+    clientRequest<AiRecommendationResponse>(
+      `${planPath(planId)}/recommended-places`,
+      {
+        timeoutMs: 60_000,
+      },
+    ),
 
-  /** Địa điểm của đối tác đã xác minh tại điểm đến của kế hoạch (cột riêng ở màn Gợi ý). */
   partnerPlaces: (planId: number) =>
-    clientRequest<PartnerPlace[]>(`${planPath(planId)}/partner-places`),
+    clientRequest<PartnerPlace[]>(
+      `${planPath(planId)}/partner-places`,
+    ),
 
   // ========================================================
   // 3. UPDATE / DELETE / STATUS
   // ========================================================
 
-  updatePlan: (planId: number, input: UpdateTravelPlanInput) =>
-    clientRequest<TravelPlanResponse>(planPath(planId), {
-      method: 'PUT',
-      body: input,
-    }),
+  updatePlan: (
+    planId: number,
+    input: UpdateTravelPlanInput,
+  ) =>
+    clientRequest<TravelPlanResponse>(
+      planPath(planId),
+      {
+        method: 'PUT',
+        body: input,
+      },
+    ),
 
   deletePlan: (planId: number) =>
-    clientRequest<void>(planPath(planId), {
-      method: 'DELETE',
-    }),
+    clientRequest<void>(
+      planPath(planId),
+      {
+        method: 'DELETE',
+      },
+    ),
 
-  changeStatus: (planId: number, status: PlanStatus) =>
-    clientRequest<TravelPlanResponse>(`${planPath(planId)}/status`, {
-      method: 'PATCH',
-      body: { status },
-    }),
+  changeStatus: (
+    planId: number,
+    status: PlanStatus,
+  ) =>
+    clientRequest<TravelPlanResponse>(
+      `${planPath(planId)}/status`,
+      {
+        method: 'PATCH',
+        body: { status },
+      },
+    ),
 
   // ========================================================
   // 4. PLACES
   // ========================================================
 
   candidatePlaces: (planId: number) =>
-    clientRequest<TripPlace[]>(`${planPath(planId)}/candidate-places`),
+    clientRequest<TripPlace[]>(
+      `${planPath(planId)}/candidate-places`,
+    ),
 
   selectedPlaces: (planId: number) =>
-    clientRequest<SelectedPlacesResponse>(`${planPath(planId)}/places`),
+    clientRequest<SelectedPlacesResponse>(
+      `${planPath(planId)}/places`,
+    ),
 
-  addPlace: (planId: number, placeId: number) =>
-    clientRequest<TripPlace>(`${planPath(planId)}/places`, {
-      method: 'POST',
-      body: { placeId },
-    }),
+  addPlace: (
+    planId: number,
+    placeId: number,
+  ) =>
+    clientRequest<TripPlace>(
+      `${planPath(planId)}/places`,
+      {
+        method: 'POST',
+        body: { placeId },
+      },
+    ),
 
-  removePlace: (planId: number, placeId: number) =>
-    clientRequest<void>(`${planPath(planId)}/places/${placeId}`, {
-      method: 'DELETE',
-    }),
+  removePlace: (
+    planId: number,
+    placeId: number,
+  ) =>
+    clientRequest<void>(
+      `${planPath(planId)}/places/${placeId}`,
+      {
+        method: 'DELETE',
+      },
+    ),
 
   // ========================================================
   // 5. GENERATE ITINERARY
   // ========================================================
 
-  generate: (planId: number, input: GenerateItineraryInput = {}) =>
-    clientRequest<GeneratedItinerary>(`${planPath(planId)}/itineraries`, {
-      method: 'POST',
-      body: input,
-      timeoutMs: 60_000,
-    }),
+  generate: (
+    planId: number,
+    input: GenerateItineraryInput = {},
+  ) =>
+    clientRequest<GeneratedItinerary>(
+      `${planPath(planId)}/itineraries`,
+      {
+        method: 'POST',
+        body: input,
+        timeoutMs: 60_000,
+      },
+    ),
 
   activeItinerary: (planId: number) =>
-    clientRequest<GeneratedItinerary>(`${planPath(planId)}/itineraries/active`),
+    clientRequest<GeneratedItinerary>(
+      `${planPath(planId)}/itineraries/active`,
+    ),
 
   // ========================================================
   // 6. ITINERARY OVERVIEW
   // ========================================================
 
+  // Lấy lịch trình ACTIVE bao gồm cảnh báo và thống kê
   overview: (planId: number) =>
-    clientRequest<ItineraryOverview>(`${planPath(planId)}/itineraries/active/overview`),
+    clientRequest<ItineraryOverview>(
+      `${planPath(planId)}/itineraries/active/overview`,
+    ),
 
-  overviewById: (planId: number, itineraryId: number) =>
-    clientRequest<ItineraryOverview>(`${planPath(planId)}/itineraries/${itineraryId}/overview`),
+  // Lấy một phiên bản lịch trình cụ thể
+  overviewById: (
+    planId: number,
+    itineraryId: number,
+  ) =>
+    clientRequest<ItineraryOverview>(
+      `${planPath(planId)}/itineraries/${itineraryId}/overview`,
+    ),
 
   // ========================================================
   // 7. TRIP PROGRESS
   // ========================================================
 
-  /**
-   * Lấy tiến độ toàn chuyến.
-   *
-   * GET /travel-plans/{planId}/trip-progress
-   */
-  tripProgress: (planId: number) => clientRequest<TripProgressResponse>(progressPath(planId)),
+  tripProgress: (planId: number) =>
+    clientRequest<TripProgressResponse>(
+      progressPath(planId),
+    ),
 
-  /**
-   * Bắt đầu một ngày.
-   *
-   * POST /trip-progress/days/{dayNumber}/start
-   */
-  startTripDay: (planId: number, dayNumber: number) =>
-    clientRequest<TripProgressResponse>(`${progressPath(planId)}/days/${dayNumber}/start`, {
-      method: 'POST',
-    }),
+  startTripDay: (
+    planId: number,
+    dayNumber: number,
+  ) =>
+    clientRequest<TripProgressResponse>(
+      `${progressPath(planId)}/days/${dayNumber}/start`,
+      {
+        method: 'POST',
+      },
+    ),
 
-  /**
-   * Đánh dấu hoàn thành hoặc bỏ qua địa điểm.
-   *
-   * PATCH /trip-progress/days/{dayNumber}/activities/{itemId}
-   */
   updateTripActivity: (
     planId: number,
     dayNumber: number,
@@ -601,29 +756,21 @@ export const tripFlowApi = {
       },
     ),
 
-  /**
-   * Hoàn thành một ngày.
-   *
-   * POST /trip-progress/days/{dayNumber}/complete
-   */
-  completeTripDay: (planId: number, dayNumber: number) =>
-    clientRequest<TripProgressResponse>(`${progressPath(planId)}/days/${dayNumber}/complete`, {
-      method: 'POST',
-    }),
+  completeTripDay: (
+    planId: number,
+    dayNumber: number,
+  ) =>
+    clientRequest<TripProgressResponse>(
+      `${progressPath(planId)}/days/${dayNumber}/complete`,
+      {
+        method: 'POST',
+      },
+    ),
 
   // ========================================================
   // 8. GPS + GOONG MAPS NAVIGATION
   // ========================================================
 
-  /**
-   * Chỉ đường từ GPS hiện tại đến địa điểm tiếp theo.
-   *
-   * Backend:
-   * GET /travel-plans/{planId}/navigation/days/{dayNumber}/next-route
-   *
-   * Backend tự tìm địa điểm PENDING đầu tiên
-   * và gọi Goong Directions API.
-   */
   nextTripRoute: (
     planId: number,
     dayNumber: number,
@@ -638,9 +785,15 @@ export const tripFlowApi = {
       vehicle,
     });
 
-    // Sai số GPS (mét): backend dùng để quyết định bán kính "đã đến nơi".
-    if (typeof accuracy === 'number' && Number.isFinite(accuracy)) {
-      query.set('accuracy', String(Math.round(accuracy)));
+    // Sai số GPS tính bằng mét
+    if (
+      typeof accuracy === 'number' &&
+      Number.isFinite(accuracy)
+    ) {
+      query.set(
+        'accuracy',
+        String(Math.round(accuracy)),
+      );
     }
 
     return clientRequest<NextTripRoute>(
@@ -655,46 +808,78 @@ export const tripFlowApi = {
   // 9. ITINERARY ITEM CRUD
   // ========================================================
 
-  dayItems: (dayId: number) => clientRequest<ItineraryItem[]>(dayItemsPath(dayId)),
+  dayItems: (dayId: number) =>
+    clientRequest<ItineraryItem[]>(
+      dayItemsPath(dayId),
+    ),
 
-  addItem: (dayId: number, input: CreateItineraryItemInput) =>
-    clientRequest<ItineraryItem>(dayItemsPath(dayId), {
-      method: 'POST',
-      body: input,
-    }),
+  addItem: (
+    dayId: number,
+    input: CreateItineraryItemInput,
+  ) =>
+    clientRequest<ItineraryItem>(
+      dayItemsPath(dayId),
+      {
+        method: 'POST',
+        body: input,
+      },
+    ),
 
-  updateItem: (dayId: number, itemId: number, input: UpdateItineraryItemInput) =>
-    clientRequest<ItineraryItem>(`${dayItemsPath(dayId)}/${itemId}`, {
-      method: 'PUT',
-      body: input,
-    }),
+  updateItem: (
+    dayId: number,
+    itemId: number,
+    input: UpdateItineraryItemInput,
+  ) =>
+    clientRequest<ItineraryItem>(
+      `${dayItemsPath(dayId)}/${itemId}`,
+      {
+        method: 'PUT',
+        body: input,
+      },
+    ),
 
-  removeItem: (dayId: number, itemId: number) =>
-    clientRequest<void>(`${dayItemsPath(dayId)}/${itemId}`, {
-      method: 'DELETE',
-    }),
+  removeItem: (
+    dayId: number,
+    itemId: number,
+  ) =>
+    clientRequest<void>(
+      `${dayItemsPath(dayId)}/${itemId}`,
+      {
+        method: 'DELETE',
+      },
+    ),
 
-  reorderItems: (dayId: number, itemIds: number[]) =>
-    clientRequest<ItineraryItem[]>(`${dayItemsPath(dayId)}/order`, {
-      method: 'PUT',
-      body: { itemIds },
-    }),
+  reorderItems: (
+    dayId: number,
+    itemIds: number[],
+  ) =>
+    clientRequest<ItineraryItem[]>(
+      `${dayItemsPath(dayId)}/order`,
+      {
+        method: 'PUT',
+        body: { itemIds },
+      },
+    ),
 
   // ========================================================
   // 10. TRIP FEEDBACK
   // ========================================================
 
-  /**
-   * Đánh giá đã có của kế hoạch (nếu có).
-   *
-   * GET /travel-plans/{planId}/feedback
-   * Backend trả 404 nếu khách chưa đánh giá kế hoạch này.
-   */
-  feedback: (planId: number) => clientRequest<TripFeedbackResponse>(feedbackPath(planId)),
+  /** API trả 404 nếu khách chưa đánh giá chuyến đi. */
+  feedback: (planId: number) =>
+    clientRequest<TripFeedbackResponse>(
+      feedbackPath(planId),
+    ),
 
-  createFeedback: (planId: number, input: CreateTripFeedbackInput) =>
-    clientRequest<TripFeedbackResponse>(feedbackPath(planId), {
-      method: 'POST',
-      body: input,
-    }),
+  createFeedback: (
+    planId: number,
+    input: CreateTripFeedbackInput,
+  ) =>
+    clientRequest<TripFeedbackResponse>(
+      feedbackPath(planId),
+      {
+        method: 'POST',
+        body: input,
+      },
+    ),
 };

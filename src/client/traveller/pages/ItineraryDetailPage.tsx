@@ -1,3 +1,4 @@
+import { hasTimeSlot } from '@/client/traveller/dayTravel';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
@@ -78,12 +79,12 @@ function formatDuration(start: string | null, end: string | null) {
 // ======================================================
 
 function ActivityCard({
-  activity,
-  index,
-  isLast,
-  currency,
-  executionStatus,
-}: {
+                        activity,
+                        index,
+                        isLast,
+                        currency,
+                        executionStatus,
+                      }: {
   activity: ItineraryActivity;
   index: number;
   isLast: boolean;
@@ -92,7 +93,7 @@ function ActivityCard({
 }) {
   const duration = formatDuration(activity.startTime, activity.endTime);
 
-  const travelTime = activity.travelTimeMinutes;
+  const travelTime = hasTimeSlot(activity) ? activity.travelTimeMinutes : null;
 
   return (
     <li className="group/step relative pb-4 pl-8 last:pb-0">

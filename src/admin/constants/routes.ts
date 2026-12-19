@@ -21,6 +21,7 @@ export const ROUTES = {
   POI_EDIT: '/admin/locations/:id/edit',
   POI_DETAIL: '/admin/locations/:id',
   PLACE_CATEGORIES: '/admin/place-categories',
+  TRIP_PREFERENCES: '/admin/trip-preferences',
   REVIEWS: '/admin/reviews',
   PAYMENTS: '/admin/payments',
   TRIPS: '/admin/trips',

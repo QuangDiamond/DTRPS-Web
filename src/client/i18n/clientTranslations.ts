@@ -1081,6 +1081,8 @@ const EXACT_VI_TO_EN: Record<string, string> = {
   'Gửi nhận xét': 'Submit review',
   'Đang tải đánh giá...': 'Loading reviews...',
   'Đã gửi nhận xét': 'Review submitted',
+  'Bạn đã ghé thăm địa điểm này trong chuyến đi của mình — hãy chia sẻ trải nghiệm nhé!':
+    'You visited this place on your trip — feel free to share your experience!',
   'Thêm ảnh': 'Add photo',
   'Đánh giá không sửa/xóa lại được sau khi gửi. Đi lại địa điểm này bạn sẽ đánh giá thêm được.':
     'Reviews cannot be edited or deleted after submission. Visiting again lets you leave another review.',

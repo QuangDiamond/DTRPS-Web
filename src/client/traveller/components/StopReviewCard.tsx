@@ -120,7 +120,10 @@ export default function StopReviewCard({
   const AuthorRow = () => (
     <div className="flex items-center gap-2.5">
       <Avatar url={user?.avatarUrl} size={40} iconSize={24} />
-      <span className="min-w-0 truncate text-[14px] font-extrabold text-[#17344A]">
+      <span
+        data-no-translate="true"
+        className="min-w-0 truncate text-[14px] font-extrabold text-[#17344A]"
+      >
         {user?.name ?? 'Bạn'}
       </span>
     </div>
@@ -215,6 +218,12 @@ export default function StopReviewCard({
 
   return (
     <div className="rounded-2xl bg-[#F3F6FC] px-4 py-3.5">
+      <div className="mb-3 flex items-center gap-2 rounded-xl bg-[#E6F7F0] px-3 py-2 text-[12.5px] font-semibold text-[#13704F]">
+        <Icon name="verified" filled className="shrink-0 text-[17px] text-[#13704F]" />
+        <span>
+          Bạn đã ghé thăm địa điểm này trong chuyến đi của mình — hãy chia sẻ trải nghiệm nhé!
+        </span>
+      </div>
       <div className="flex items-center justify-between gap-2">
         <AuthorRow />
         <span className="flex shrink-0 gap-1" role="radiogroup" aria-label="Số sao">
@@ -290,8 +299,7 @@ export default function StopReviewCard({
       </p>
       {error && <p className="mt-1.5 text-[13px] text-client-danger">{error}</p>}
       <p className="mt-2 text-[11.5px] text-[#9AA8B5]">
-        Đánh giá không sửa/xóa lại được sau khi gửi. Đi lại địa điểm này bạn sẽ đánh giá thêm
-        được.
+        Đánh giá không sửa/xóa lại được sau khi gửi. Đi lại địa điểm này bạn sẽ đánh giá thêm được.
       </p>
       <button
         type="button"

@@ -110,7 +110,10 @@ function ReviewCard({
           className="bg-[#CEE7EA] text-[#0891B2]"
         />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] font-extrabold text-[#13364A]">
+          <p
+            data-no-translate="true"
+            className="truncate text-[15px] font-extrabold text-[#13364A]"
+          >
             {review.userName ?? 'Khách Smart Travel'}
           </p>
           <p className="text-[12px] text-[#8793AB]">{formatReviewDate(review.createdAt)}</p>

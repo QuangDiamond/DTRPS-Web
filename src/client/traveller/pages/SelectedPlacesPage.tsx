@@ -1,42 +1,113 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom';
 
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '@/shared/components';
 import { errorMessage } from '@/client/api/http';
+
 import {
   tripFlowApi,
   type TravelPlanResponse,
   type TripPlace,
 } from '@/client/api/tripFlowApi';
-import { CLIENT_ROUTES, suggestionPath } from '@/client/routePaths';
-import { ConfirmDialog, NoticeToast } from '@/client/ui/Overlay';
+
+import {
+  CLIENT_ROUTES,
+  suggestionPath,
+} from '@/client/routePaths';
+
+import {
+  ConfirmDialog,
+  NoticeToast,
+} from '@/client/ui/Overlay';
+
 import { routeNotice } from '@/client/ui/useNotice';
 import PageBar from '@/client/ui/PageBar';
 
-const numberFormat = new Intl.NumberFormat('vi-VN');
+// ==========================================================
+// 1. CẤU HÌNH CHUNG
+// ==========================================================
 
-function tripDayCount(startDate: string, endDate: string): number {
-  const start = Date.parse(`${startDate}T00:00:00Z`);
-  const end = Date.parse(`${endDate}T00:00:00Z`);
-
-  if (!Number.isFinite(start) || !Number.isFinite(end)) {
-    return 0;
-  }
-
-  return Math.max(
-    0,
-    Math.round((end - start) / 86_400_000) + 1,
-  );
-}
+const money = new Intl.NumberFormat('vi-VN');
 
 const transportLabels = {
   CAR: 'Ô tô',
   MOTORBIKE: 'Xe máy',
   BOTH: 'Ô tô / Xe máy',
-} as const;
+};
 
-function placeCost(place: TripPlace): string {
-  if (place.estimatedCost === null) {
+// Đồng bộ với nhịp độ của bộ xếp lịch Backend
+const paceOptions = {
+  RELAXED: {
+    name: 'Thư thả',
+    perDay: 3,
+  },
+
+  BALANCED: {
+    name: 'Cân bằng',
+    perDay: 4,
+  },
+
+  PACKED: {
+    name: 'Dày đặc',
+    perDay: 6,
+  },
+};
+
+// ==========================================================
+// 2. TÍNH SỐ NGÀY CỦA CHUYẾN ĐI
+// ==========================================================
+
+function countDays(plan: TravelPlanResponse) {
+  const start = Date.parse(
+    `${plan.startDate}T00:00:00Z`,
+  );
+
+  const end = Date.parse(
+    `${plan.endDate}T00:00:00Z`,
+  );
+
+  if (
+    !Number.isFinite(start) ||
+    !Number.isFinite(end) ||
+    end < start
+  ) {
+    return 0;
+  }
+
+  return Math.round((end - start) / 86_400_000) + 1;
+}
+
+// ==========================================================
+// 3. KIỂM TRA TỌA ĐỘ ĐỊA ĐIỂM
+// ==========================================================
+
+function hasCoordinates(place: TripPlace) {
+  const { latitude, longitude } = place;
+
+  return (
+    latitude != null &&
+    longitude != null &&
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    Math.abs(latitude) <= 90 &&
+    Math.abs(longitude) <= 180
+  );
+}
+
+// ==========================================================
+// 4. HIỂN THỊ GIÁ THAM KHẢO
+// ==========================================================
+
+function placeCost(
+  place: TripPlace,
+  currency: string,
+) {
+  if (place.estimatedCost == null) {
     return 'Chưa có giá tham khảo';
   }
 
@@ -44,61 +115,217 @@ function placeCost(place: TripPlace): string {
     return 'Miễn phí';
   }
 
-  return `${numberFormat.format(place.estimatedCost)} ${
-    place.currency ?? 'VND'
+  return `${money.format(place.estimatedCost)} ${
+    place.currency || currency
   }`;
 }
 
-function InfoChip({
-                    icon,
-                    title,
-                  }: {
-  icon: string;
-  title: string;
+// ==========================================================
+// 5. TỔNG HỢP CHI PHÍ CÁC ĐỊA ĐIỂM
+// ==========================================================
+
+function CostSummary({
+                       places,
+                       currency,
+                     }: {
+  places: TripPlace[];
+  currency: string;
 }) {
+  const totals = new Map<string, number>();
+
+  let missing = 0;
+
+  for (const place of places) {
+    if (place.estimatedCost == null) {
+      missing++;
+      continue;
+    }
+
+    const unit = place.currency || currency;
+
+    totals.set(
+      unit,
+      (totals.get(unit) ?? 0) + place.estimatedCost,
+    );
+  }
+
   return (
-    <span className="flex items-center gap-1.5 rounded-full bg-[#EBEDFF] px-3 py-2 text-[11px] font-semibold text-[#506581]">
-      <Icon
-        name={icon}
-        className="text-[16px] text-[#42647E]"
-      />
-      {title}
-    </span>
+    <section className="mt-4 rounded-2xl border border-[#DCECEE] bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+
+        <h2 className="text-sm font-bold text-[#13364A]">
+          Tổng giá tham khảo
+        </h2>
+
+        <p className="text-sm font-extrabold text-[#0E7490]">
+          {totals.size
+            ? Array.from(
+              totals,
+              ([unit, total]) =>
+                `${money.format(total)} ${unit}`,
+            ).join(' + ')
+            : 'Chưa có dữ liệu'}
+        </p>
+      </div>
+
+      <p className="mt-2 text-xs leading-5 text-[#506581]">
+        Giá chưa nhân theo số người và chưa bao gồm
+        chi phí di chuyển.
+
+        {missing > 0 &&
+          ` Có ${missing} địa điểm chưa có giá.`}
+      </p>
+    </section>
   );
 }
 
-/**
- * BƯỚC 4:
- * Quản lý danh sách địa điểm đã chọn từ plan_places.
- *
- * BƯỚC 5:
- * Gọi Backend để tự động sắp xếp lịch trình.
- *
- * Không sử dụng dữ liệu mẫu.
- * Không dùng AI để sắp xếp lịch trình.
- */
+// ==========================================================
+// 6. THÔNG TIN KẾ HOẠCH VÀ CẢNH BÁO TRƯỚC KHI XẾP LỊCH
+// ==========================================================
+
+function PlanSummary({
+                       plan,
+                       places,
+                     }: {
+  plan: TravelPlanResponse;
+  places: TripPlace[];
+}) {
+  const days = countDays(plan);
+
+  const pace =
+    paceOptions[plan.travelPace] ??
+    paceOptions.BALANCED;
+
+  // Số địa điểm phù hợp với nhịp độ đã chọn
+  const suggested = days * pace.perDay;
+
+  // Số địa điểm thiếu tọa độ hợp lệ
+  const missing = places.filter(
+    (place) => !hasCoordinates(place),
+  ).length;
+
+  // Kiểm tra số lượng địa điểm vượt mức gợi ý
+  const crowded =
+    days > 0 && places.length > suggested;
+
+  return (
+    <section className="rounded-[22px] bg-[#E3F9FB] p-4 text-[#13364A]">
+
+      {/* TÊN KẾ HOẠCH */}
+      <h2 className="break-words text-lg font-extrabold text-[#0E7490]">
+        {plan.title}
+      </h2>
+
+      <p className="mt-1 text-sm">
+        {plan.destination}
+      </p>
+
+      {/* THÔNG TIN CHUYẾN ĐI */}
+      <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-[#0E7490]">
+
+        <span className="rounded-full bg-white px-3 py-2">
+          {days
+            ? `${days} ngày`
+            : 'Chưa rõ ngày đi'}
+        </span>
+
+        <span className="rounded-full bg-white px-3 py-2">
+          {plan.groupSize} người
+        </span>
+
+        <span className="rounded-full bg-white px-3 py-2">
+          {pace.name}
+        </span>
+      </div>
+
+      {/* GIẢI THÍCH CƠ CHẾ XẾP LỊCH */}
+      {places.length > 0 && (
+        <p className="mt-3 text-[13px] leading-5">
+          Smart Travel ưu tiên xếp các điểm gần nhau
+          vào cùng ngày, tùy giờ mở cửa.
+          Lịch sẽ có cảnh báo nếu phát hiện chặng đường
+          dài lặp lại giữa hai khu vực.
+        </p>
+      )}
+
+      {/* CẢNH BÁO TRƯỚC KHI TẠO LỊCH */}
+      {(crowded || missing > 0) && (
+        <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[13px] leading-5 text-amber-900">
+
+          <h3 className="flex items-center gap-2 font-bold">
+            <Icon
+              name="warning"
+              className="text-lg"
+            />
+
+            Lưu ý về lịch trình
+          </h3>
+
+          {/* CẢNH BÁO QUÁ NHIỀU ĐỊA ĐIỂM */}
+          {crowded && (
+            <p className="mt-1">
+              Bạn đã chọn {places.length} điểm cho
+              {' '}{days} ngày. Với nhịp độ này, gợi ý là
+              khoảng {pace.perDay} điểm/ngày.
+              Một số điểm có thể chưa xếp được giờ.
+            </p>
+          )}
+
+          {/* CẢNH BÁO THIẾU TỌA ĐỘ */}
+          {missing > 0 && (
+            <p className="mt-1">
+              Có {missing} địa điểm thiếu tọa độ hợp lệ.
+              Thời gian di chuyển đến hoặc đi từ các
+              điểm này có thể chưa xác định.
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ==========================================================
+// 7. LẤY PLAN ID TỪ URL
+// ==========================================================
+
 export default function SelectedPlacesPage() {
+  const [params] = useSearchParams();
+
+  const raw = params.get('planId') ?? '';
+
+  const planId = /^\d+$/.test(raw)
+    ? Number(raw)
+    : 0;
+
+  // Đổi kế hoạch thì xóa trạng thái của trang cũ
+  return (
+    <Selection
+      key={planId}
+      planId={planId}
+    />
+  );
+}
+
+// ==========================================================
+// 8. TRANG QUẢN LÝ ĐỊA ĐIỂM ĐÃ CHỌN
+// ==========================================================
+
+function Selection({
+                     planId,
+                   }: {
+  planId: number;
+}) {
   const navigate = useNavigate();
+
   const location = useLocation();
-  const [searchParams] = useSearchParams();
-  const [notice, setNotice] = useState<string | null>(() => routeNotice(location.state));
 
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), 4000);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
-
-  // Lấy planId thật từ URL.
-  const rawPlanId = searchParams.get('planId');
-
-  const planId =
-    rawPlanId === null
-      ? NaN
-      : Number(rawPlanId);
-
-  const validPlanId =
+  const valid =
     Number.isSafeInteger(planId) && planId > 0;
+
+  const [notice, setNotice] = useState(
+    () => routeNotice(location.state),
+  );
 
   const [plan, setPlan] =
     useState<TravelPlanResponse | null>(null);
@@ -106,233 +333,296 @@ export default function SelectedPlacesPage() {
   const [places, setPlaces] =
     useState<TripPlace[]>([]);
 
-  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(
+    valid
+      ? null
+      : 'Thiếu mã kế hoạch hợp lệ. Hãy tạo kế hoạch trước.',
+  );
 
-  const [error, setError] =
-    useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
+
+  const [showTop, setShowTop] = useState(false);
 
   const [actionError, setActionError] =
     useState<string | null>(null);
 
-  const [retryCount, setRetryCount] = useState(0);
-
   const [removing, setRemoving] =
     useState<TripPlace | null>(null);
 
-  const [deletingPlaceId, setDeletingPlaceId] =
-    useState<number | null>(null);
+  const [pending, setPending] =
+    useState<number | 'generate' | null>(null);
 
-  const [generating, setGenerating] = useState(false);
+  const mounted = useRef(false);
 
-  const suggestionsUrl = validPlanId
-    ? `${CLIENT_ROUTES.TRIP_SUGGESTIONS}?planId=${planId}`
-    : CLIENT_ROUTES.TRIP_PLAN;
+  // Ngăn gửi nhiều yêu cầu cùng lúc
+  const submitting = useRef(false);
 
-  // =============================================
-  // LẤY KẾ HOẠCH VÀ ĐỊA ĐIỂM TỪ BACKEND
-  // =============================================
+  const busy = pending !== null;
+
+  const generating = pending === 'generate';
+
+  // Đồng bộ điều kiện chỉnh sửa với Backend
+  const editable =
+    plan?.status === 'DRAFT' ||
+    plan?.status === 'PLANNED';
+
+  const suggestions =
+    `${CLIENT_ROUTES.TRIP_SUGGESTIONS}?planId=${planId}`;
+
+  // ========================================================
+  // 9. XỬ LÝ NÚT CUỘN LÊN ĐẦU TRANG
+  // ========================================================
 
   useEffect(() => {
-    if (!validPlanId) {
-      setPlan(null);
-      setPlaces([]);
-      setLoading(false);
-      setError(
-        'Thiếu mã kế hoạch hợp lệ. Hãy tạo kế hoạch trước.',
-      );
-      return;
-    }
+    const update = () =>
+      setShowTop(window.scrollY > 360);
+
+    update();
+
+    window.addEventListener(
+      'scroll',
+      update,
+      { passive: true },
+    );
+
+    return () =>
+      window.removeEventListener('scroll', update);
+  }, []);
+
+  // ========================================================
+  // 10. THÔNG BÁO TỰ ĐỘNG ẨN
+  // ========================================================
+
+  useEffect(() => {
+    if (!notice) return;
+
+    const timer = window.setTimeout(
+      () => setNotice(null),
+      4000,
+    );
+
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  // ========================================================
+  // 11. LẤY KẾ HOẠCH VÀ ĐỊA ĐIỂM TỪ BACKEND
+  // ========================================================
+
+  useEffect(() => {
+    if (!valid) return;
 
     let active = true;
 
-    setLoading(true);
-    setError(null);
-    setActionError(null);
-    setPlan(null);
-    setPlaces([]);
+    mounted.current = true;
 
     Promise.all([
       tripFlowApi.plan(planId),
       tripFlowApi.selectedPlaces(planId),
     ])
-      .then(([savedPlan, selected]) => {
+      .then(([saved, selected]) => {
         if (!active) return;
 
-        setPlan(savedPlan);
+        setPlan(saved);
+
         setPlaces(selected.places);
       })
       .catch((caught: unknown) => {
         if (active) {
           setError(errorMessage(caught));
         }
-      })
-      .finally(() => {
-        if (active) {
-          setLoading(false);
-        }
       });
 
     return () => {
       active = false;
+      mounted.current = false;
     };
-  }, [planId, validPlanId, retryCount]);
+  }, [planId, valid, retry]);
 
-  // =============================================
-  // TÍNH GIÁ THAM KHẢO
-  // =============================================
+  // ========================================================
+  // 12. XÓA ĐỊA ĐIỂM HOẶC TẠO LỊCH TRÌNH
+  // ========================================================
 
-  const costSummary = useMemo(() => {
-    const prices = places
-      .filter((place) => place.estimatedCost !== null)
-      .map((place) => place.estimatedCost as number);
-
-    return {
-      knownTotal: prices.reduce(
-        (sum, price) => sum + price,
-        0,
-      ),
-      unknownCount: places.length - prices.length,
-    };
-  }, [places]);
-
-  // =============================================
-  // XÓA ĐỊA ĐIỂM KHỎI GIỎ
-  // =============================================
-
-  const removeSelectedPlace = async (place: TripPlace) => {
+  async function submit(
+    action: number | 'generate',
+  ) {
     if (
-      !validPlanId ||
-      deletingPlaceId !== null ||
-      generating
-    ) {
-      return;
-    }
-
-    setDeletingPlaceId(place.placeId);
-    setActionError(null);
-
-    try {
-      await tripFlowApi.removePlace(
-        planId,
-        place.placeId,
-      );
-
-      // Chỉ cập nhật giao diện sau khi Backend thành công.
-      setPlaces((current) =>
-        current.filter(
-          (item) => item.placeId !== place.placeId,
-        ),
-      );
-    } catch (caught: unknown) {
-      setActionError(errorMessage(caught));
-    } finally {
-      setDeletingPlaceId(null);
-    }
-  };
-
-  // =============================================
-  // TỰ ĐỘNG TẠO LỊCH TRÌNH TỪ GIỎ ĐỊA ĐIỂM
-  // =============================================
-
-  const generateItinerary = async () => {
-    if (
-      !validPlanId ||
+      !valid ||
       !plan ||
-      loading ||
-      generating ||
-      deletingPlaceId !== null
+      !editable ||
+      submitting.current ||
+      !places.length
     ) {
       return;
     }
 
-    if (places.length === 0) {
-      setActionError(
-        'Vui lòng chọn ít nhất một địa điểm để tạo lịch trình.',
-      );
-      return;
-    }
+    submitting.current = true;
 
-    setGenerating(true);
+    setPending(action);
+
     setActionError(null);
 
     try {
+      // ====================================================
+      // XÓA ĐỊA ĐIỂM KHỎI DANH SÁCH ĐÃ CHỌN
+      // ====================================================
+
+      if (typeof action === 'number') {
+
+        await tripFlowApi.removePlace(
+          planId,
+          action,
+        );
+
+        // Chỉ cập nhật giao diện khi Backend đã xóa thành công
+        if (mounted.current) {
+          setPlaces((list) =>
+            list.filter(
+              (place) => place.placeId !== action,
+            ),
+          );
+        }
+
+        return;
+      }
+
+      // ====================================================
+      // GỌI BACKEND TỰ ĐỘNG PHÂN BỔ ĐỊA ĐIỂM
+      // ====================================================
+
       const generated = await tripFlowApi.generate(
         planId,
         {
           title: plan.title,
+
           notes:
-            'Lịch trình được tự động sắp xếp từ các địa điểm Traveller đã chọn.',
+            'Lịch trình được tạo từ các địa điểm bạn đã chọn.',
         },
       );
 
-      // Backend luôn tạo lịch trình; chỗ chưa hợp lý (quá nhiều/ít điểm, ngoài giờ mở cửa)
-      // được trả về dạng cảnh báo và hiển thị ở màn lịch trình, không chặn người dùng.
-      navigate(
-        `${CLIENT_ROUTES.ITINERARY}?planId=${generated.planId}`,
-      );
-    } catch (caught: unknown) {
-      // Ví dụ: Backend trả 422 nếu không đủ ngày
-      // hoặc giờ mở cửa để xếp hết địa điểm.
-      setActionError(errorMessage(caught));
-    } finally {
-      setGenerating(false);
-    }
-  };
+      // Người dùng đã rời trang thì không tự chuyển trang nữa
+      if (!mounted.current) return;
 
-  const blocked =
-    generating || deletingPlaceId !== null;
+      // ====================================================
+      // LẤY DANH SÁCH CẢNH BÁO BACKEND TRẢ VỀ
+      // ====================================================
+
+      const warnings = (generated.warnings ?? [])
+
+        .filter(
+          (line) => typeof line === 'string',
+        )
+
+        .map(
+          (line) => line.trim(),
+        )
+
+        .filter(Boolean);
+
+      // ====================================================
+      // CHUYỂN CẢNH BÁO SANG MÀN HÌNH LỊCH TRÌNH
+      // ====================================================
+
+      await navigate(
+        `${CLIENT_ROUTES.ITINERARY}?planId=${generated.planId}`,
+        {
+          state: {
+
+            // Đảm bảo cảnh báo thuộc đúng kế hoạch
+            planId: generated.planId,
+
+            // Đảm bảo cảnh báo thuộc đúng phiên bản lịch
+            itineraryId: generated.itineraryId,
+
+            // Loại bỏ các cảnh báo trùng nội dung
+            generationWarnings: [
+              ...new Set(warnings),
+            ],
+          },
+        },
+      );
+
+    } catch (caught: unknown) {
+
+      if (mounted.current) {
+        setActionError(
+          errorMessage(caught),
+        );
+      }
+
+    } finally {
+
+      submitting.current = false;
+
+      if (mounted.current) {
+        setPending(null);
+      }
+    }
+  }
+
+  // ========================================================
+  // 13. GIAO DIỆN
+  // ========================================================
 
   return (
-    <div className="mx-auto max-w-3xl pb-28 md:pb-4">
+    <div className="mx-auto max-w-3xl pb-32 md:pb-4">
+
       <NoticeToast message={notice} />
 
       {/* HEADER */}
       <PageBar
         title="Kế hoạch của tôi"
+
         subtitle={plan?.destination}
-        backTo={suggestionsUrl}
+
+        backTo={
+          editable
+            ? suggestions
+            : CLIENT_ROUTES.TRIPS
+        }
+
         actions={
-          validPlanId ? (
+          editable && !busy ? (
             <Link
-              to={suggestionsUrl}
-              className="flex h-10 items-center gap-1 rounded-full bg-white px-3 text-[12px] font-bold text-[#0E7490]"
+              to={suggestions}
+              className="rounded-full bg-white px-3 py-2 text-xs font-bold text-[#0E7490]"
             >
-              <Icon
-                name="add_circle"
-                className="text-[18px]"
-              />
               Thêm địa điểm
             </Link>
           ) : undefined
         }
       />
 
-      {/* ĐANG TẢI */}
-      {loading && (
-        <div
+      {/* ĐANG TẢI DỮ LIỆU */}
+      {!plan && !error && (
+        <p
           role="status"
-          className="rounded-[20px] bg-white p-8 text-center text-[13px] text-[#0891B2]"
+          className="rounded-2xl bg-white p-6 text-center text-sm text-[#0E7490]"
         >
-          Đang tải các địa điểm đã chọn ...
-        </div>
+          Đang tải các địa điểm đã chọn…
+        </p>
       )}
 
       {/* LỖI TẢI DỮ LIỆU */}
-      {!loading && error && (
+      {error && (
         <div
           role="alert"
-          className="rounded-[20px] border border-red-100 bg-red-50 p-5 text-[13px] text-red-700"
+          className="rounded-2xl bg-red-50 p-4 text-sm text-red-700"
         >
           <p>{error}</p>
 
-          <div className="mt-4 flex flex-wrap gap-2">
-            {validPlanId && (
+          <div className="mt-3 flex flex-wrap gap-4 font-bold text-[#0E7490]">
+
+            {valid && (
               <button
                 type="button"
-                onClick={() =>
-                  setRetryCount((count) => count + 1)
-                }
-                className="rounded-full bg-white px-4 py-2 font-bold text-[#0E7490]"
+
+                onClick={() => {
+                  setError(null);
+
+                  setRetry(
+                    (n) => n + 1,
+                  );
+                }}
               >
                 Thử lại
               </button>
@@ -340,7 +630,6 @@ export default function SelectedPlacesPage() {
 
             <Link
               to={CLIENT_ROUTES.TRIP_PLAN}
-              className="rounded-full bg-white px-4 py-2 font-bold text-[#0E7490]"
             >
               Tạo kế hoạch mới
             </Link>
@@ -348,312 +637,280 @@ export default function SelectedPlacesPage() {
         </div>
       )}
 
-      {!loading && !error && plan && (
+      {/* NỘI DUNG KẾ HOẠCH */}
+      {plan && !error && (
         <>
-          {/* THÔNG TIN KẾ HOẠCH */}
-          <div className="rounded-[22px] bg-[#E3F9FB] p-[17px]">
-            <div className="flex items-center">
 
-              <span className="mr-3 flex h-[65px] w-[65px] items-center justify-center rounded-full bg-[#C9F2F7] text-[#0891B2]">
-                <Icon
-                  name="location_on"
-                  filled
-                  className="text-[34px]"
-                />
-              </span>
+          {/* THÔNG TIN VÀ CẢNH BÁO */}
+          <PlanSummary
+            plan={plan}
+            places={places}
+          />
 
-              <div className="min-w-0 flex-1">
-                <p className="text-[18px] font-extrabold text-[#0E7490]">
-                  {plan.title}
-                </p>
+          {/* TIÊU ĐỀ DANH SÁCH */}
+          <div className="mb-4 mt-6 flex items-center justify-between">
 
-                <p className="mt-1 text-[13px] text-[#7C8DA3]">
-                  {places.length} địa điểm đã thêm vào kế hoạch
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              <InfoChip
-                icon="schedule"
-                title={`${tripDayCount(
-                  plan.startDate,
-                  plan.endDate,
-                )} ngày`}
-              />
-
-              <InfoChip
-                icon="groups"
-                title={`${plan.groupSize} người`}
-              />
-
-              <InfoChip
-                icon="location_on"
-                title={plan.destination}
-              />
-            </div>
-          </div>
-
-          {/* DANH SÁCH ĐÃ CHỌN */}
-          <div className="mb-4 mt-7 flex items-center justify-between">
-            <h2 className="text-[21px] font-extrabold text-[#13364A]">
+            <h2 className="text-xl font-extrabold text-[#13364A]">
               Địa điểm đã chọn
             </h2>
 
-            <span className="rounded-full bg-[#D3F5F9] px-3 py-1 text-[12px] font-bold text-[#0E7490]">
+            <span className="rounded-full bg-[#D3F5F9] px-3 py-1 text-sm font-bold text-[#0E7490]">
               {places.length}
             </span>
           </div>
 
-          {places.length > 0 ? (
-            <div className="grid gap-3">
+          {/* DANH SÁCH RỖNG */}
+          {places.length === 0 ? (
 
-              {places.map((place, index) => {
-                const detailUrl =
+            <div className="rounded-2xl bg-white px-5 py-8 text-center">
+
+              <Icon
+                name="location_off"
+                className="text-4xl text-[#0891B2]"
+              />
+
+              <p className="mt-2 font-bold text-[#13364A]">
+                Chưa có địa điểm nào
+              </p>
+
+              {editable && (
+                <p className="mt-2 text-sm text-[#506581]">
+                  Hãy thêm ít nhất một địa điểm
+                  để tạo lịch trình.
+                </p>
+              )}
+            </div>
+
+          ) : (
+
+            // DANH SÁCH CÁC ĐỊA ĐIỂM ĐÃ CHỌN
+            <ul className="grid gap-3">
+
+              {places.map((place) => {
+
+                const detail =
                   `${suggestionPath(
                     String(place.placeId),
                   )}?planId=${planId}`;
 
-                const deleting =
-                  deletingPlaceId === place.placeId;
-
                 return (
-                  <div
+                  <li
                     key={place.placeId}
-                    className="flex rounded-[20px] border border-[#ECEEFA] bg-white p-2.5 shadow-sm"
+                    className="flex gap-3 rounded-2xl border border-[#ECEEFA] bg-white p-3 shadow-sm"
                   >
 
-                    {/* HÌNH ẢNH */}
+                    {/* HÌNH ẢNH ĐỊA ĐIỂM */}
                     <Link
-                      to={detailUrl}
-                      className="relative h-[146px] w-[112px] shrink-0 overflow-hidden rounded-2xl bg-[#D9F1F3]"
+                      to={detail}
+
                       aria-label={`Xem chi tiết ${place.name}`}
+
+                      className="relative flex min-h-28 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#E4F6F8] sm:w-28"
                     >
                       {place.imageUrl ? (
+
                         <img
                           src={place.imageUrl}
-                          alt={place.name}
+                          alt=""
                           loading="lazy"
-                          className="h-full w-full object-cover"
+                          className="absolute inset-0 h-full w-full object-cover"
                         />
-                      ) : (
-                        <div className="flex h-full items-center justify-center bg-[#E4F6F8]">
-                          <Icon
-                            name="landscape"
-                            className="text-[37px] text-[#70B4BB]"
-                          />
-                        </div>
-                      )}
 
-                      <span className="absolute left-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-[#0891B2] text-[18px] font-extrabold text-white">
-                        {index + 1}
-                      </span>
+                      ) : (
+
+                        <Icon
+                          name="landscape"
+                          className="text-4xl text-[#70B4BB]"
+                        />
+                      )}
                     </Link>
 
                     {/* NỘI DUNG ĐỊA ĐIỂM */}
-                    <div className="ml-3 min-w-0 flex-1">
+                    <div className="min-w-0 flex-1">
 
                       <div className="flex items-start justify-between gap-1">
+
+                        {/* TÊN ĐỊA ĐIỂM */}
                         <Link
-                          to={detailUrl}
-                          className="line-clamp-2 text-[15px] font-extrabold leading-[21px] text-[#13364A] hover:text-client-primary"
+                          to={detail}
+                          className="line-clamp-2 break-words text-[15px] font-bold text-[#13364A]"
                         >
                           {place.name}
                         </Link>
 
                         {/* NÚT XÓA */}
-                        <button
-                          type="button"
-                          disabled={blocked}
-                          onClick={() =>
-                            setRemoving(place)
-                          }
-                          aria-label={`Bỏ ${place.name} khỏi kế hoạch`}
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F0F1FF] text-[#13364A] hover:text-client-danger disabled:opacity-50"
-                        >
-                          <Icon
-                            name={
-                              deleting
-                                ? 'hourglass_empty'
-                                : 'delete'
+                        {editable && (
+                          <button
+                            type="button"
+
+                            disabled={busy}
+
+                            aria-label={`Bỏ ${place.name} khỏi kế hoạch`}
+
+                            onClick={() =>
+                              setRemoving(place)
                             }
-                            className="text-[19px]"
-                          />
-                        </button>
+
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F0F1FF] text-[#13364A] disabled:opacity-50"
+                          >
+                            <Icon
+                              name={
+                                pending === place.placeId
+                                  ? 'hourglass_empty'
+                                  : 'delete'
+                              }
+
+                              className="text-xl"
+                            />
+                          </button>
+                        )}
                       </div>
 
                       {/* ĐỊA CHỈ */}
-                      <p className="mt-2 flex items-start gap-1 text-[11px] text-[#72818C]">
-                        <Icon
-                          name="location_on"
-                          className="shrink-0 text-[16px] text-[#0891B2]"
-                        />
-
-                        <span className="line-clamp-2">
-                          {place.address ||
-                            place.province ||
-                            'Chưa cập nhật địa chỉ'}
-                        </span>
+                      <p className="mt-1 line-clamp-2 text-xs text-[#506581]">
+                        {place.address ||
+                          place.province ||
+                          'Chưa cập nhật địa chỉ'}
                       </p>
 
-                      {/* DANH MỤC */}
-                      <div className="mt-2 flex flex-wrap gap-1">
+                      {/* DANH MỤC VÀ CẢNH BÁO TỌA ĐỘ */}
+                      <div className="mt-2 flex flex-wrap gap-1 text-[11px] font-medium">
+
                         {place.categoryName && (
-                          <span className="rounded-full bg-[#F0F1FF] px-2 py-1 text-[10px] font-medium text-[#516987]">
+                          <span className="rounded-full bg-[#F0F1FF] px-2 py-1 text-[#516987]">
                             {place.categoryName}
+                          </span>
+                        )}
+
+                        {!hasCoordinates(place) && (
+                          <span className="rounded-full bg-amber-50 px-2 py-1 text-amber-800">
+                            Thiếu tọa độ
                           </span>
                         )}
                       </div>
 
+                      {/* PHƯƠNG TIỆN GỢI Ý */}
                       {place.transportSuggestion && (
-                        <p className="mt-2 text-xs font-semibold text-[#0E7490]">
-                          Phương tiện: {transportLabels[place.transportSuggestion]}
+
+                        <p className="mt-2 text-xs text-[#0E7490]">
+                          {
+                            transportLabels[
+                              place.transportSuggestion
+                              ]
+                          }
                         </p>
                       )}
 
-                      {/* GIÁ */}
-                      <p className="mt-3 text-[12px] font-extrabold text-[#0891B2]">
-                        {placeCost(place)}
+                      {/* GIÁ THAM KHẢO */}
+                      <p className="mt-2 text-[13px] font-bold text-[#0E7490]">
+                        {placeCost(
+                          place,
+                          plan.currency,
+                        )}
                       </p>
                     </div>
-                  </div>
+                  </li>
                 );
               })}
+            </ul>
+          )}
+
+          {/* TỔNG CHI PHÍ THAM KHẢO */}
+          {places.length > 0 && (
+            <CostSummary
+              places={places}
+              currency={plan.currency}
+            />
+          )}
+
+          {/* THANH THAO TÁC */}
+          {editable ? (
+
+            <div className="fixed inset-x-0 bottom-[62px] z-20 border-t border-[#EDF0F7] bg-white p-3 md:static md:mt-4 md:rounded-2xl md:border-0">
+
+              {/* HIỂN THỊ LỖI API */}
+              {actionError && (
+                <p
+                  role="alert"
+                  className="mb-2 rounded-xl bg-red-50 p-3 text-sm text-red-700"
+                >
+                  {actionError}
+                </p>
+              )}
+
+              {/* TRẠNG THÁI ĐANG XẾP LỊCH */}
+              {generating && (
+                <p
+                  role="status"
+                  className="mb-2 text-center text-xs text-[#0E7490]"
+                >
+                  Đang nhóm các điểm gần nhau
+                  và kiểm tra giờ mở cửa…
+                </p>
+              )}
+
+              <div
+                className={
+                  showTop
+                    ? 'flex gap-2 pr-14 lg:pr-0'
+                    : 'flex gap-2'
+                }
+              >
+
+                {/* THÊM ĐỊA ĐIỂM */}
+                <button
+                  type="button"
+
+                  disabled={busy}
+
+                  onClick={() =>
+                    navigate(suggestions)
+                  }
+
+                  className="min-h-12 flex-1 rounded-full bg-[#F0F1FF] px-2 text-xs font-bold text-[#13364A] disabled:opacity-50"
+                >
+                  Thêm địa điểm
+                </button>
+
+                {/* TỰ ĐỘNG TẠO LỊCH TRÌNH */}
+                <button
+                  type="button"
+
+                  disabled={
+                    busy || places.length === 0
+                  }
+
+                  onClick={() =>
+                    void submit('generate')
+                  }
+
+                  className="min-h-12 flex-[1.2] rounded-full bg-[#0E7490] px-2 text-xs font-bold text-white disabled:opacity-50"
+                >
+                  {generating
+                    ? 'Đang xếp lịch…'
+                    : 'Tự động tạo lịch trình'}
+                </button>
+              </div>
             </div>
+
           ) : (
-            // GIỎ RỖNG
-            <div className="flex flex-col items-center rounded-[20px] bg-white px-5 py-10 text-center">
-              <Icon
-                name="location_off"
-                className="text-[50px] text-[#8EC8CF]"
-              />
 
-              <p className="mt-3 text-[16px] font-bold text-[#13364A]">
-                Chưa có địa điểm nào
-              </p>
+            // KẾ HOẠCH KHÔNG CÒN ĐƯỢC CHỈNH SỬA
+            <div className="mt-4 rounded-2xl bg-white p-4 text-sm text-[#506581]">
 
-              <p className="mt-2 text-[12px] text-[#8191A5]">
-                Hãy chọn ít nhất một địa điểm trước khi tạo lịch trình.
+              <p>
+                Chỉ có thể đổi địa điểm và tạo lại lịch
+                khi chuyến đi chưa bắt đầu và chưa bị hủy.
               </p>
 
               <Link
-                to={suggestionsUrl}
-                className="mt-4 rounded-full bg-[#0E7490] px-5 py-3 text-[12px] font-bold text-white"
+                to={CLIENT_ROUTES.TRIPS}
+                className="mt-2 inline-block font-bold text-[#0E7490]"
               >
-                Chọn địa điểm
+                Về danh sách chuyến đi
               </Link>
             </div>
           )}
-
-          {/* CHI PHÍ THAM KHẢO */}
-          {places.length > 0 && (
-            <div className="mt-4 rounded-2xl border border-[#DCECEE] bg-white p-4">
-
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-[12px] font-bold text-[#13364A]">
-                  Cộng các giá tham khảo đã có
-                </span>
-
-                <span className="text-[15px] font-extrabold text-[#0891B2]">
-                  {numberFormat.format(
-                    costSummary.knownTotal,
-                  )} VND
-                </span>
-              </div>
-
-              <p className="mt-1.5 text-[11px] leading-5 text-[#72818C]">
-                Chưa nhân theo số người, chưa tính di chuyển
-                và các chi phí khác.
-                {costSummary.unknownCount > 0 &&
-                  ` Có ${costSummary.unknownCount} địa điểm chưa có giá.`}
-                {' '} tính chi phí dự kiến khi tạo lịch trình.
-              </p>
-            </div>
-          )}
-
-          {/* GIẢI THÍCH THUẬT TOÁN */}
-          <div className="mt-3 flex gap-3 rounded-2xl bg-[#F0F1FF] p-4">
-            <Icon
-              name="lightbulb"
-              className="shrink-0 text-[24px] text-[#0891B2]"
-            />
-
-            <p className="flex-1 text-[12px] leading-[19px] text-[#5C6F87]">
-              Chỉ những địa điểm đã chọn mới được đưa vào
-              lịch trình. Hệ thống sẽ xếp theo ngày, giờ mở
-              cửa, khoảng cách ước lượng và nhịp độ.
-            </p>
-          </div>
-
-          {/* HIỂN THỊ LỖI API */}
-          {actionError && (
-            <p
-              role="alert"
-              className="mt-3 rounded-2xl border border-red-100 bg-red-50 p-3 text-center text-[12px] text-red-700"
-            >
-              {actionError}
-            </p>
-          )}
-
-          {/* NÚT HÀNH ĐỘNG */}
-          <div className="fixed inset-x-0 bottom-[62px] z-20 flex gap-2 border-t border-[#EDF0F7] bg-white px-4 py-3 md:static md:mt-4 md:rounded-[20px] md:border-0">
-
-            {/* THÊM ĐỊA ĐIỂM */}
-            <Link
-              to={suggestionsUrl}
-              aria-disabled={generating}
-              onClick={(event) => {
-                if (generating) {
-                  event.preventDefault();
-                }
-              }}
-              className="flex h-[54px] flex-1 items-center justify-center gap-2 rounded-full bg-[#F0F1FF] px-2 text-[12px] font-extrabold text-[#13364A]"
-            >
-              <Icon
-                name="add_circle"
-                filled
-                className="text-[20px]"
-              />
-              Thêm địa điểm
-            </Link>
-
-            {generating && (
-              <div
-                role="status"
-                className="mt-3 rounded-xl border border-[#B2D9DD] bg-[#ECF7F9] p-3 text-xs leading-5 text-[#0E7490]"
-              >
-                Hệ thống đang tính toán thời gian di chuyển,
-                phân bổ địa điểm theo khu vực và kiểm tra
-                các khung giờ phù hợp.
-              </div>
-            )}
-
-            {/* TẠO LỊCH TRÌNH */}
-            <button
-              type="button"
-              onClick={() => {
-                void generateItinerary();
-              }}
-              disabled={
-                blocked || places.length === 0
-              }
-              className="flex h-[54px] flex-1 items-center justify-center gap-2 rounded-full bg-[#C0F5FB] px-2 text-[12px] font-extrabold text-[#0E7490] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {generating ? (
-                <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#7FD5DE] border-t-[#0E7490]" />
-              ) : (
-                <Icon
-                  name="auto_awesome"
-                  className="text-[20px]"
-                />
-              )}
-
-
-              {generating
-                ? 'Đang tối ưu lịch trình...'
-                : 'Tự động tạo lịch trình'}
-            </button>
-          </div>
         </>
       )}
 
@@ -661,13 +918,20 @@ export default function SelectedPlacesPage() {
       {removing && (
         <ConfirmDialog
           title="Bỏ địa điểm đã chọn"
+
           message={`Bạn có chắc muốn bỏ “${removing.name}” khỏi kế hoạch?`}
+
           confirmLabel="Bỏ địa điểm"
+
           danger
-          onConfirm={() => {
-            void removeSelectedPlace(removing);
-          }}
-          onClose={() => setRemoving(null)}
+
+          onConfirm={() =>
+            void submit(removing.placeId)
+          }
+
+          onClose={() =>
+            setRemoving(null)
+          }
         />
       )}
     </div>

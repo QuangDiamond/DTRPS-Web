@@ -40,7 +40,7 @@ export function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex justify-between gap-4 border-t border-surface-container py-3 first:border-t-0">
       <dt className="shrink-0 font-body-md text-body-md text-on-surface-variant">{label}</dt>
-      <dd className="text-right font-body-md text-body-md font-semibold break-words text-on-surface">
+      <dd className="min-w-0 flex-1 text-right font-body-md text-body-md font-semibold break-words text-on-surface">
         {value}
       </dd>
     </div>
@@ -146,7 +146,7 @@ export default function PlaceContentView({
         )}
       </div>
 
-      <div className="flex flex-col gap-6 xl:col-span-5">
+      <div className="flex min-w-0 flex-col gap-6 xl:col-span-5">
         <Section icon="category" title={t('placeReview.detail.types')}>
           <TypeChips
             {...placeTypesOf(place)}
@@ -169,7 +169,7 @@ export default function PlaceContentView({
                     href={place.website}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-primary hover:underline"
+                    className="break-all text-primary hover:underline"
                   >
                     {place.website}
                   </a>

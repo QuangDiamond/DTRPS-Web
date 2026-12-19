@@ -15,6 +15,8 @@ export interface AuthContextValue {
   logout: () => void;
   /** Không thao tác quá lâu: đăng xuất thật (thu hồi token) ở mọi tab admin */
   endIdle: () => void;
+  /** Tài khoản vừa đăng nhập ở thiết bị khác: thoát ngay tại trình duyệt này */
+  endReplaced: () => void;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

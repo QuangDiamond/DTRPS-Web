@@ -131,6 +131,18 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     setAdmin(null);
   }, []);
 
+  // Thiết bị khác vừa đăng nhập cùng tài khoản Admin: thoát ngay tại máy này mà không đụng phiên mới
+  const endReplaced = useCallback(() => {
+    writeIdleFlag(false);
+    clearAccessToken();
+    clearStoredAdmin();
+    adminActivity.clear();
+    adminRef.current = null;
+    sessionEndedRef.current = true;
+    adminSessionEnd.set('replaced');
+    setAdmin(null);
+  }, []);
+
   // Tab khác đăng xuất / hết giờ / đăng nhập tài khoản khác → tab này theo cùng
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
@@ -148,14 +160,14 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   // API trả 401 mà không làm mới được (token hết hạn / bị thu hồi / DB đổi) → đăng xuất một lần.
   // Không bật toast: trang đăng nhập đã có banner "Phiên đăng nhập đã hết hạn".
   useEffect(() => {
-    onUnauthorized(() => {
+    onUnauthorized((reason) => {
       clearAccessToken();
       clearStoredAdmin();
       if (adminRef.current) {
         // Gặp 401 đầu tiên: đánh dấu ngay để các request 401 song song không xử lý lại
         adminRef.current = null;
         sessionEndedRef.current = true;
-        adminSessionEnd.set('expired');
+        adminSessionEnd.set(reason);
         setAdmin(null);
       }
       // true: là phiên vừa kết thúc → httpClient không ném lỗi cho từng request
@@ -164,7 +176,10 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     return () => onUnauthorized(null);
   }, []);
 
-  const value = useMemo(() => ({ admin, login, logout, endIdle }), [admin, login, logout, endIdle]);
+  const value = useMemo(
+    () => ({ admin, login, logout, endIdle, endReplaced }),
+    [admin, login, logout, endIdle, endReplaced],
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

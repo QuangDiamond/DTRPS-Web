@@ -74,7 +74,12 @@ function ListingSummary({
         </Notice>
       )}
       {listing.status === 'SUSPENDED' && (
-        <Notice tone="danger">Địa điểm đang bị tạm ẩn. Vui lòng liên hệ Admin để biết thêm.</Notice>
+        <Notice tone="danger">
+          <strong>Địa điểm đã bị Admin tạm ẩn.</strong>{' '}
+          {listing.statusNote
+            ? `Lý do: ${listing.statusNote}`
+            : 'Vui lòng liên hệ Admin để biết thêm.'}
+        </Notice>
       )}
       {approved &&
         (pendingRevision ? (
@@ -167,11 +172,16 @@ export default function PartnerLocationPage() {
     };
   }, [listingId, retry]);
 
-  // Admin duyệt / từ chối địa điểm hoặc đề xuất của chính địa điểm này → cập nhật tại chỗ
+  // Admin duyệt / từ chối / tạm ẩn / hiện lại địa điểm hoặc đề xuất của chính địa điểm này → cập nhật tại chỗ không cần F5
   useClientLiveRefresh(['LISTING_', 'REVISION_'], (event) => {
     if (event.data.listingId !== listingId) return;
     loadPage(listingId)
-      .then((loaded) => setData(loaded))
+      .then((loaded) => {
+        setData(loaded);
+        if (loaded.listing.status === 'SUSPENDED') {
+          setView('summary');
+        }
+      })
       .catch(() => undefined);
   });
 

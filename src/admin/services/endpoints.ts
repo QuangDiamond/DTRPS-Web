@@ -46,6 +46,8 @@ export const ENDPOINTS = {
     detail: (listingId: string) => `/admin/business-listings/${id(listingId)}`,
     approve: (listingId: string) => `/admin/business-listings/${id(listingId)}/approve`,
     reject: (listingId: string) => `/admin/business-listings/${id(listingId)}/reject`,
+    suspend: (listingId: string) => `/admin/business-listings/${id(listingId)}/suspend`,
+    restore: (listingId: string) => `/admin/business-listings/${id(listingId)}/restore`,
     revisions: '/admin/listing-revisions',
     revision: (revisionId: string) => `/admin/listing-revisions/${id(revisionId)}`,
     approveRevision: (revisionId: string) => `/admin/listing-revisions/${id(revisionId)}/approve`,

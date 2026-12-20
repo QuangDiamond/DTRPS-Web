@@ -129,6 +129,96 @@ export function RejectListingDialog({
   );
 }
 
+/** Tạm ẩn địa điểm đã duyệt — lý do hiển thị cho đối tác qua thông báo realtime */
+export function SuspendListingDialog({
+  name,
+  busy,
+  onConfirm,
+  onClose,
+}: BaseProps & { onConfirm: (reason: string) => void }) {
+  const { t } = useTranslation();
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  return (
+    <Modal
+      title={t('placeReview.suspendListing.title')}
+      description={t('placeReview.suspendListing.description')}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="neutral" onClick={onClose} disabled={busy}>
+            {t('actions.cancel')}
+          </Button>
+          <Button
+            variant="danger"
+            icon="visibility_off"
+            loading={busy}
+            onClick={() =>
+              reason.trim()
+                ? onConfirm(reason.trim())
+                : setError(t('placeReview.suspendListing.required'))
+            }
+          >
+            {t('placeReview.suspendListing.confirm')}
+          </Button>
+        </>
+      }
+    >
+      <p className="mb-3 font-title-md text-title-md text-on-surface">{name}</p>
+      <label className="flex flex-col gap-1.5 font-label-md text-label-md text-on-surface">
+        {t('placeReview.suspendListing.reasonLabel')}
+        <textarea
+          rows={4}
+          maxLength={1000}
+          autoFocus
+          value={reason}
+          onChange={(event) => {
+            setReason(event.target.value);
+            setError('');
+          }}
+          placeholder={t('placeReview.suspendListing.placeholder')}
+          className={`${TEXTAREA_CLASS} ${error ? 'ring-2 ring-error' : 'focus:ring-primary'}`}
+        />
+      </label>
+      {error && <p className="mt-1 font-body-sm text-body-sm text-error">{error}</p>}
+    </Modal>
+  );
+}
+
+/** Mở hiển thị trở lại địa điểm đang bị tạm ẩn */
+export function RestoreListingDialog({
+  name,
+  busy,
+  onConfirm,
+  onClose,
+}: BaseProps & { onConfirm: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Modal
+      title={t('placeReview.restoreListing.title')}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="neutral" onClick={onClose} disabled={busy}>
+            {t('actions.cancel')}
+          </Button>
+          <Button icon="visibility" loading={busy} onClick={onConfirm}>
+            {t('placeReview.restoreListing.confirm')}
+          </Button>
+        </>
+      }
+    >
+      <p className="font-body-md text-body-md text-on-surface-variant">
+        <Trans
+          i18nKey="placeReview.restoreListing.message"
+          values={{ name }}
+          components={{ c0: <strong className="text-on-surface" /> }}
+        />
+      </p>
+    </Modal>
+  );
+}
+
 /** Từ chối bản sửa — nhóm lý do + góp ý cho đối tác + ghi chú nội bộ */
 export function RejectRevisionDialog({
   name,

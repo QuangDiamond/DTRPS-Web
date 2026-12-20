@@ -215,15 +215,18 @@ export default function AdPaymentActions({
     );
   }
 
+  // Nut "Toi da thanh toan, kiem tra lai": goi POST /api/partner/payments/{orderCode}/check hoi lai PayOS
   const check = async () => {
     setChecking(true);
     setMessage(null);
     try {
       const next = await adApi.checkPayment(payment.orderCode);
+      // Neu PayOS xac nhan da thanh toan -> bao trang cha load lai de hien goi dang chay
       if (next.status === 'SUCCESS') {
         onChanged();
         return;
       }
+      // Neu PayOS van chua ghi nhan -> mo nut "Bao su co thanh toan" de doi tac gui anh bien lai cho Admin
       setChecked(true);
       setMessage('PayOS chưa ghi nhận thanh toán của đơn này.');
     } catch (error) {

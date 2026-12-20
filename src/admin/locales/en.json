@@ -898,6 +898,7 @@
       "rejectedNotice": "The partner can edit and resubmit; it then returns to the queue.",
       "approvedNotice": "This place is published. Further partner changes arrive as change requests.",
       "suspendedNotice": "This place is hidden from travellers.",
+      "suspendReason": "Suspension reason",
       "previous": "Previous photo",
       "next": "Next photo",
       "close": "Close",
@@ -922,6 +923,8 @@
       "approve": "Approve",
       "reject": "Reject",
       "approveListing": "Approve & publish",
+      "suspendListing": "Hide place",
+      "restoreListing": "Restore place",
       "approveRevision": "Apply changes"
     },
     "approve": {
@@ -939,6 +942,19 @@
       "placeholder": "E.g. The coordinates do not match the shop location...",
       "required": "Please enter a rejection reason",
       "confirm": "Reject place"
+    },
+    "suspendListing": {
+      "title": "Hide place",
+      "description": "This place will be hidden from travellers and AI recommendations. The reason is sent to the partner in real time.",
+      "reasonLabel": "Reason for hiding",
+      "placeholder": "E.g. Photos or place details violate guidelines...",
+      "required": "Please enter a reason",
+      "confirm": "Confirm hide"
+    },
+    "restoreListing": {
+      "title": "Restore this place?",
+      "message": "<c0>{{name}}</c0> will become visible to travellers again and the partner will be notified.",
+      "confirm": "Restore place"
     },
     "rejectRevision": {
       "title": "Reject change request",
@@ -995,6 +1011,8 @@
     "toast": {
       "listingApproved": "Approved and published {{name}}",
       "listingRejected": "Rejected place {{name}}",
+      "listingSuspended": "Hidden place {{name}}",
+      "listingRestored": "Restored place {{name}}",
       "revisionApproved": "Applied the changes to {{name}}",
       "revisionRejected": "Rejected the changes for {{name}}",
       "failed": "Action failed: {{message}}"

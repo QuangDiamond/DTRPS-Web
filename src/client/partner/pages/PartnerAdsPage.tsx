@@ -103,7 +103,7 @@ function slotStatusBadge(place: AdSlotPlace) {
   return null;
 }
 
-const AD_LIVE_EVENTS = ['AD_'];
+const AD_LIVE_EVENTS = ['AD_', 'LISTING_'];
 
 function SlotPicker({
   slots,
@@ -571,6 +571,7 @@ export default function PartnerAdsPage() {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [liveTick, setLiveTick] = useState(0);
 
+  // Tai dong thoi 4 API: trang thai goi, danh sach goi, danh sach dia diem, lich su thanh toan
   const load = useCallback(async () => {
     try {
       const [nextState, nextPackages, nextSlots, nextHistory] = await Promise.all([
@@ -592,12 +593,13 @@ export default function PartnerAdsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+  // Lang nghe su kien SSE (tien to AD_): khi thanh toan xong hoac admin duyet banner -> tu load lai trang
   useClientLiveRefresh(AD_LIVE_EVENTS, () => {
     setLiveTick((tick) => tick + 1);
     void load();
   });
 
-  /** Tạo đơn rồi chuyển sang trang thanh toán của PayOS */
+  // Luong mua goi / gia han: goi BE tao don va nhan checkoutUrl, sau do redirect trinh duyet sang trang QR PayOS
   const pay = async (key: string, start: () => Promise<{ checkoutUrl: string }>) => {
     setBusyKey(key);
     setActionError(null);
@@ -610,6 +612,7 @@ export default function PartnerAdsPage() {
     }
   };
 
+  // Luong huy don dang cho thanh toan: goi POST /api/partner/payments/{orderCode}/cancel roi tai lai trang
   const cancelPending = async (orderCode: string) => {
     setBusyKey('cancel');
     setActionError(null);

@@ -6,12 +6,13 @@ import { errorMessage } from '@/client/api/http';
 import { CLIENT_ROUTES } from '@/client/routePaths';
 import { Card, FormAlert, Spinner } from '@/client/ui/Blocks';
 
+// Cau hinh polling: cu 3 giay goi BE kiem tra trang thai don 1 lan, toi da 20 lan (~60 giay)
 const POLL_MS = 3_000;
 const MAX_POLLS = 20;
 
 /**
- * PayOS đưa đối tác về đây sau khi thanh toán hoặc huỷ. Chỉ lấy mã đơn trên URL; kết quả luôn do
- * backend xác nhận với PayOS.
+ * Trang ket qua thanh toan: PayOS redirect doi tac ve day sau khi quet QR hoac bam huy.
+ * FE chi doc orderCode tren URL, con ket qua thanh cong/that bai luon do BE xac nhan truc tiep voi PayOS.
  */
 export default function PartnerAdPaymentResultPage() {
   const [params] = useSearchParams();
@@ -25,12 +26,14 @@ export default function PartnerAdPaymentResultPage() {
     let active = true;
     let polls = 0;
     let timer: number | undefined;
+    // Ham polling goi GET /api/partner/payments/{orderCode} cho den khi trang thai khac PENDING
     const check = async () => {
       try {
         const next = await adApi.payment(orderCode);
         if (!active) return;
         setPayment(next);
         setError(null);
+        // Da co ket qua cuoi (SUCCESS / CANCELLED / FAILED) -> dung polling
         if (next.status !== 'PENDING') return;
       } catch (failure) {
         if (!active) return;

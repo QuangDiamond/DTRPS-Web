@@ -1,7 +1,8 @@
 import { lazy, type ReactNode, Suspense } from 'react';
-import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom';
 import { clientRoutes } from '@/client/routes';
 import { PageLoader } from '@/shared/components';
+import RouteLoadError from '@/shared/components/RouteLoadError';
 import { ROUTES } from '@/admin/constants/routes';
 import AdminLayout from '@/admin/layouts/AdminLayout';
 import { GuestOnly, RequireAuth } from './RouteGuards';
@@ -40,7 +41,7 @@ const fullScreen = (page: ReactNode) => (
   <Suspense fallback={<PageLoader fullScreen />}>{page}</Suspense>
 );
 
-export const router = createBrowserRouter([
+const routes: RouteObject[] = [
   // Khu client (du khách + đối tác): /, /login, /register, /explore, /partner…
   ...clientRoutes,
 
@@ -106,4 +107,6 @@ export const router = createBrowserRouter([
   },
 
   { path: '*', element: fullScreen(<NotFoundPage />) },
-]);
+];
+
+export const router = createBrowserRouter([{ errorElement: <RouteLoadError />, children: routes }]);

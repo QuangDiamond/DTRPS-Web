@@ -3,6 +3,9 @@ import './index.css';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { installDeployRecovery } from '@/shared/utils/deployRecovery';
+
+if (import.meta.env.PROD) installDeployRecovery();
 
 const CHUNK_RELOAD_KEY = 'smarttravel.chunkReloadAt';
 

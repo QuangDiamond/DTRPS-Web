@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Button, Icon, PageHeader, StatCard } from '@/shared/components';
 import { ADMIN_ROOT_CRUMB } from '@/admin/constants/navigation';
 import { listingReviewPath, ROUTES, userDetailPath } from '@/admin/constants/routes';
-import { useListingReview, usePartners } from '@/admin/hooks';
+import { useListingReview, useLiveRefresh, usePartners } from '@/admin/hooks';
 import { ListingStatusBadge } from '@/admin/pages/PlaceReview/components/StatusBadges';
 import { coverOf, displayDate } from '@/admin/pages/PlaceReview/placeReviewUtils';
 import { UserAvatar, UserRoleBadges } from '@/admin/pages/UserAdmin/components/UserBadges';
@@ -99,6 +99,8 @@ export default function AdminDashboardPage() {
     setRetry((n) => n + 1);
   };
 
+  useLiveRefresh(['LISTING_', 'REVISION_', 'PARTNER_'], () => setRetry((n) => n + 1));
+
   const { users, places, groups, pendingListings, recentUsers } = overview;
   const pendingTotal = partnerStats.pending + reviewStats.pending + reviewStats.pendingRevisions;
   const todos = [
@@ -122,6 +124,13 @@ export default function AdminDashboardPage() {
       label: t('adminDashboard.todo.revisions'),
       count: reviewStats.pendingRevisions,
       to: `${ROUTES.LISTINGS}?tab=revisions&status=pending`,
+    },
+    {
+      key: 'suspendedListings',
+      icon: 'visibility_off',
+      label: t('adminDashboard.todo.suspendedListings'),
+      count: reviewStats.suspended,
+      to: `${ROUTES.LISTINGS}?tab=suspended`,
     },
   ];
   const groupMax = Math.max(1, ...Object.values(places?.byGroup ?? {}));
@@ -167,7 +176,12 @@ export default function AdminDashboardPage() {
           icon="location_on"
           iconClassName="bg-secondary-container text-on-secondary-container"
           footer={hint(
-            t('adminDashboard.kpi.placesHint', { total: formatNumber(places?.total ?? 0) }),
+            reviewStats.suspended > 0
+              ? t('adminDashboard.kpi.placesHintWithHidden', {
+                  total: formatNumber(places?.total ?? 0),
+                  hidden: formatNumber(reviewStats.suspended),
+                })
+              : t('adminDashboard.kpi.placesHint', { total: formatNumber(places?.total ?? 0) }),
           )}
         />
         <StatCard

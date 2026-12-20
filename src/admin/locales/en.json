@@ -820,12 +820,15 @@
       "revisionsHint": "Edits to published places",
       "approved": "Published",
       "approvedHint": "Out of {{total}} places",
+      "suspended": "Hidden",
+      "suspendedHint": "Partner places hidden by Admin",
       "rejected": "Rejected",
       "rejectedHint": "Waiting for partners to resubmit"
     },
     "tabs": {
       "listings": "New places",
-      "revisions": "Change requests"
+      "revisions": "Change requests",
+      "suspended": "Hidden places"
     },
     "filters": {
       "searchLabel": "Search",
@@ -3175,6 +3178,7 @@
       "partnersHint": "{{count}} profiles awaiting review",
       "places": "Visible places",
       "placesHint": "Out of {{total}} places",
+      "placesHintWithHidden": "Out of {{total}} · {{hidden}} partner hidden",
       "pending": "Pending work",
       "pendingHint": "Profiles, places and change requests"
     },
@@ -3183,6 +3187,7 @@
       "partners": "Partner profiles awaiting review",
       "listings": "New places awaiting review",
       "revisions": "Place changes awaiting review",
+      "suspendedListings": "Hidden partner places",
       "open": "Open",
       "allDone": "Nothing is waiting."
     },

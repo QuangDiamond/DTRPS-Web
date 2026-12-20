@@ -801,12 +801,15 @@
       "revisionsHint": "Đề xuất chỉnh sửa địa điểm đã duyệt",
       "approved": "Đang hiển thị",
       "approvedHint": "Trên tổng {{total}} địa điểm",
+      "suspended": "Đang tạm ẩn",
+      "suspendedHint": "Địa điểm đối tác bị Admin tạm ẩn",
       "rejected": "Bị từ chối",
       "rejectedHint": "Chờ đối tác sửa và gửi lại"
     },
     "tabs": {
       "listings": "Địa điểm mới",
-      "revisions": "Bản sửa"
+      "revisions": "Bản sửa",
+      "suspended": "Địa điểm bị ẩn"
     },
     "filters": {
       "searchLabel": "Tìm kiếm",
@@ -3102,6 +3105,7 @@
       "partnersHint": "{{count}} hồ sơ chờ duyệt",
       "places": "Địa điểm hiển thị",
       "placesHint": "Trên tổng {{total}} địa điểm",
+      "placesHintWithHidden": "Trên tổng {{total}} · {{hidden}} đối tác đang ẩn",
       "pending": "Việc chờ xử lý",
       "pendingHint": "Hồ sơ, địa điểm và bản sửa"
     },
@@ -3110,6 +3114,7 @@
       "partners": "Hồ sơ đối tác chờ duyệt",
       "listings": "Địa điểm mới chờ duyệt",
       "revisions": "Bản sửa địa điểm chờ duyệt",
+      "suspendedListings": "Địa điểm đối tác đang tạm ẩn",
       "open": "Mở",
       "allDone": "Không còn việc nào đang chờ."
     },

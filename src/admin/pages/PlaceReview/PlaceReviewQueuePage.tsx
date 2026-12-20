@@ -34,7 +34,7 @@ import {
   REVISION_STATUS_STYLE,
 } from './placeReviewUtils';
 
-type Tab = 'listings' | 'revisions';
+type Tab = 'listings' | 'revisions' | 'suspended';
 const SEARCH_DELAY_MS = 350;
 const LISTING_STATUSES = Object.keys(LISTING_STATUS_STYLE) as ReviewListingStatus[];
 const REVISION_STATUSES = Object.keys(REVISION_STATUS_STYLE) as RevisionStatus[];
@@ -49,17 +49,24 @@ function Thumb({ url }: { url?: string }) {
   );
 }
 
-/** Hàng chờ duyệt: /admin/listings?tab=listings|revisions&status=… — dữ liệu thật */
+/** Hàng chờ duyệt: /admin/listings?tab=listings|revisions|suspended&status=… — dữ liệu thật */
 export default function PlaceReviewQueuePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { stats, version, refreshStats } = useListingReview();
 
-  const tab: Tab = params.get('tab') === 'revisions' ? 'revisions' : 'listings';
-  const statuses: string[] = tab === 'listings' ? LISTING_STATUSES : REVISION_STATUSES;
+  const rawTab = params.get('tab');
+  const tab: Tab =
+    rawTab === 'revisions' ? 'revisions' : rawTab === 'suspended' ? 'suspended' : 'listings';
+  const statuses: string[] = tab === 'revisions' ? REVISION_STATUSES : LISTING_STATUSES;
   const statusParam = params.get('status') ?? 'all';
-  const status = statusParam === 'all' || statuses.includes(statusParam) ? statusParam : 'all';
+  const status =
+    tab === 'suspended'
+      ? 'suspended'
+      : statusParam === 'all' || statuses.includes(statusParam)
+        ? statusParam
+        : 'all';
 
   const [keyword, setKeyword] = useState('');
   const [search, setSearch] = useState('');
@@ -83,12 +90,12 @@ export default function PlaceReviewQueuePage() {
     setLoading(true);
     const query = { status, keyword: search, page: page - 1, size: pageSize };
     const request =
-      tab === 'listings'
-        ? listingReviewService.listListings(
-            query as Parameters<typeof listingReviewService.listListings>[0],
-          )
-        : listingReviewService.listRevisions(
+      tab === 'revisions'
+        ? listingReviewService.listRevisions(
             query as Parameters<typeof listingReviewService.listRevisions>[0],
+          )
+        : listingReviewService.listListings(
+            query as Parameters<typeof listingReviewService.listListings>[0],
           );
     request
       .then((next) => {
@@ -204,7 +211,7 @@ export default function PlaceReviewQueuePage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <StatCard
           label={t('placeReview.stats.pending')}
           value={formatNumber(stats.pending)}
@@ -239,6 +246,17 @@ export default function PlaceReviewQueuePage() {
           }
         />
         <StatCard
+          label={t('placeReview.stats.suspended')}
+          value={formatNumber(stats.suspended)}
+          icon="visibility_off"
+          iconClassName="bg-surface-container-high text-on-surface-variant"
+          footer={
+            <p className="mt-4 font-body-sm text-body-sm text-on-surface-variant">
+              {t('placeReview.stats.suspendedHint')}
+            </p>
+          }
+        />
+        <StatCard
           label={t('placeReview.stats.rejected')}
           value={formatNumber(stats.rejected)}
           icon="block"
@@ -255,6 +273,7 @@ export default function PlaceReviewQueuePage() {
         <div className="flex flex-wrap gap-2">
           {tabButton('listings', t('placeReview.tabs.listings'), stats.pending)}
           {tabButton('revisions', t('placeReview.tabs.revisions'), stats.pendingRevisions)}
+          {tabButton('suspended', t('placeReview.tabs.suspended'), stats.suspended)}
         </div>
         <div className="flex flex-col gap-3 md:flex-row md:items-end">
           <label className="flex flex-1 flex-col gap-1.5">
@@ -267,23 +286,25 @@ export default function PlaceReviewQueuePage() {
                 value={keyword}
                 onChange={(event) => setKeyword(event.target.value)}
                 placeholder={t(
-                  tab === 'listings'
-                    ? 'placeReview.filters.searchListings'
-                    : 'placeReview.filters.searchRevisions',
+                  tab === 'revisions'
+                    ? 'placeReview.filters.searchRevisions'
+                    : 'placeReview.filters.searchListings',
                 )}
                 className="h-full flex-1 bg-transparent font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none"
               />
             </span>
           </label>
-          <div className="md:w-64">
-            <FilterSelect
-              label={t('placeReview.filters.status')}
-              icon="fact_check"
-              value={status}
-              options={statusOptions}
-              onChange={(value) => update({ status: value })}
-            />
-          </div>
+          {tab !== 'suspended' && (
+            <div className="md:w-64">
+              <FilterSelect
+                label={t('placeReview.filters.status')}
+                icon="fact_check"
+                value={status}
+                options={statusOptions}
+                onChange={(value) => update({ status: value })}
+              />
+            </div>
+          )}
         </div>
       </div>
 
@@ -324,7 +345,7 @@ export default function PlaceReviewQueuePage() {
                       </div>
                     </td>
                   </tr>
-                ) : tab === 'listings' ? (
+                ) : tab !== 'revisions' ? (
                   (result.items as ReviewListing[]).map((listing) => (
                     <tr key={listing.id} className="hover:bg-surface-container-low/60">
                       <td className="px-6 py-3">

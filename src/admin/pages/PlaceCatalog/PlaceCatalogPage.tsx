@@ -14,6 +14,7 @@ import {
 import { ADMIN_ROOT_CRUMB } from '@/admin/constants/navigation';
 import { PAGE_SIZE_OPTIONS } from '@/admin/constants/partner';
 import { placeDetailPath, ROUTES } from '@/admin/constants/routes';
+import { useLiveRefresh } from '@/admin/hooks';
 import { displayDate } from '@/admin/pages/PlaceReview/placeReviewUtils';
 import { placeCatalogService } from '@/admin/services/placeCatalogService';
 import type {
@@ -125,6 +126,8 @@ export default function PlaceCatalogPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
+
+  useLiveRefresh(['LISTING_', 'REVISION_'], () => setRetry((n) => n + 1));
 
   // Danh mục tham chiếu + số liệu (làm mới cùng nút "Làm mới")
   useEffect(() => {

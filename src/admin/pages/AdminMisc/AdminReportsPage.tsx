@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Icon, PageHeader } from '@/shared/components';
 import { ADMIN_ROOT_CRUMB } from '@/admin/constants/navigation';
-import { useListingReview, usePartners } from '@/admin/hooks';
+import { useListingReview, useLiveRefresh, usePartners } from '@/admin/hooks';
 import { adminUserService } from '@/admin/services/adminUserService';
 import { placeCatalogService } from '@/admin/services/placeCatalogService';
 import type { AdminUserStats, CatalogStats, CategoryGroupRef } from '@/admin/types';
@@ -79,6 +79,8 @@ export default function AdminReportsPage() {
       active = false;
     };
   }, [retry]);
+
+  useLiveRefresh(['LISTING_', 'REVISION_', 'PARTNER_'], () => setRetry((n) => n + 1));
 
   const danger = 'bg-error';
   const warn = 'bg-tertiary';

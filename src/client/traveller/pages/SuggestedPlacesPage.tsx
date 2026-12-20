@@ -481,11 +481,16 @@ function FavoriteCompactCard({
  * Hiện lấy từ catalogue, chưa phải AI Embedding.
  */
 export default function SuggestedPlacesPage() {
+  const [searchParams] = useSearchParams();
+  const planId = Number(searchParams.get('planId') ?? '');
+  return <SuggestedPlacesContent key={planId} planId={planId} />;
+}
+
+function SuggestedPlacesContent({ planId }: { planId: number }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const planId = Number(searchParams.get('planId') ?? '');
   const validPlanId = Number.isSafeInteger(planId) && planId > 0;
 
   const tab = searchParams.get('tab') ?? 'all';
@@ -571,7 +576,11 @@ export default function SuggestedPlacesPage() {
 
   const [activeId, setActiveId] = useState<string | null>(null);
 
-  const [busyPlaceId, setBusyPlaceId] = useState<number | null>(null);
+  const pendingPlaceIds = useRef(new Set<number>());
+  const [busyPlaceIds, setBusyPlaceIds] = useState<Set<number>>(() => new Set());
+  const selectionChanges = useRef(new Map<number, { selected: boolean; version: number }>());
+  const selectionVersion = useRef(0);
+  const basketUpdating = busyPlaceIds.size > 0;
 
   const [loading, setLoading] = useState(() => !initialCache);
 
@@ -633,12 +642,22 @@ export default function SuggestedPlacesPage() {
       setLoading(false);
 
       // Đồng bộ ngầm trạng thái đã chọn & yêu thích phòng khi user vừa đổi ở trang chi tiết.
+      const version = selectionVersion.current;
       Promise.all([
         tripFlowApi.selectedPlaces(planId).catch(() => null),
         userApi.favorites({ page: 0, size: 100 }).catch(() => null),
       ]).then(([selected, favRes]) => {
         if (!active) return;
-        if (selected) setSelectedIds(new Set(selected.places.map((item) => item.placeId)));
+        if (selected) {
+          const next = new Set(selected.places.map((item) => item.placeId));
+          // Phản hồi tải nền có thể cũ hơn các thay đổi vừa lưu.
+          for (const [id, change] of selectionChanges.current) {
+            if (change.version <= version) continue;
+            if (change.selected) next.add(id);
+            else next.delete(id);
+          }
+          setSelectedIds(next);
+        }
         if (favRes) setFavoriteIds(new Set(favRes.items.map((item) => item.id)));
       });
       return () => {
@@ -849,13 +868,14 @@ export default function SuggestedPlacesPage() {
   // ==========================================
 
   const togglePlace = async (place: Pick<TripPlace, 'placeId'>) => {
-    if (!validPlanId || busyPlaceId !== null) {
+    if (!validPlanId || pendingPlaceIds.current.has(place.placeId)) {
       return;
     }
 
     const wasSelected = selectedIds.has(place.placeId);
 
-    setBusyPlaceId(place.placeId);
+    pendingPlaceIds.current.add(place.placeId);
+    setBusyPlaceIds(new Set(pendingPlaceIds.current));
     setActionError(null);
 
     try {
@@ -866,6 +886,11 @@ export default function SuggestedPlacesPage() {
       }
 
       // Chỉ cập nhật giao diện sau khi Backend thành công.
+      selectionVersion.current += 1;
+      selectionChanges.current.set(place.placeId, {
+        selected: !wasSelected,
+        version: selectionVersion.current,
+      });
       setSelectedIds((current) => {
         const next = new Set(current);
 
@@ -880,7 +905,8 @@ export default function SuggestedPlacesPage() {
     } catch (caught) {
       setActionError(errorMessage(caught));
     } finally {
-      setBusyPlaceId(null);
+      pendingPlaceIds.current.delete(place.placeId);
+      setBusyPlaceIds(new Set(pendingPlaceIds.current));
     }
   };
 
@@ -901,6 +927,8 @@ export default function SuggestedPlacesPage() {
         actions={
           <Link
             to={validPlanId ? selectedUrl : CLIENT_ROUTES.TRIP_PLAN}
+            aria-disabled={basketUpdating || undefined}
+            onClick={(event) => { if (pendingPlaceIds.current.size) event.preventDefault(); }}
             className={`flex items-center gap-1 rounded-full bg-white px-3 py-2 text-[12px] font-bold text-[#0E7490] transition-all duration-200 ${
               basketPop ? 'scale-110 ring-2 ring-[#67E8F9] shadow-md' : 'scale-100'
             }`}
@@ -1036,7 +1064,7 @@ export default function SuggestedPlacesPage() {
                         place={topFavoritePlace}
                         planId={planId}
                         selected={selectedIds.has(topFavoritePlace.placeId)}
-                        busy={busyPlaceId !== null}
+                        busy={busyPlaceIds.has(topFavoritePlace.placeId)}
                         onHover={() => focusPlace(topFavoritePlace)}
                         onNavigateDetail={() => saveScrollPosition(planId)}
                         onToggle={() => {
@@ -1080,7 +1108,7 @@ export default function SuggestedPlacesPage() {
                         place={partner}
                         planId={planId}
                         selected={selectedIds.has(partner.placeId)}
-                        busy={busyPlaceId !== null}
+                        busy={busyPlaceIds.has(partner.placeId)}
                         onNavigateDetail={() => saveScrollPosition(planId)}
                         onToggle={() => void togglePlace(partner)}
                       />
@@ -1154,7 +1182,7 @@ export default function SuggestedPlacesPage() {
                           planId={planId}
                           selected={selectedIds.has(place.placeId)}
                           active={String(place.placeId) === currentActive}
-                          busy={busyPlaceId !== null}
+                          busy={busyPlaceIds.has(place.placeId)}
                           favorite={favoriteIds.has(place.placeId)}
                           tone={tab === 'favorites' ? 'rose' : 'teal'}
                           onHover={() => focusPlace(place)}
@@ -1189,7 +1217,7 @@ export default function SuggestedPlacesPage() {
             <button
               type="button"
               onClick={() => navigate(selectedUrl)}
-              disabled={selectedIds.size === 0 || busyPlaceId !== null}
+              disabled={selectedIds.size === 0 || basketUpdating}
               className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0E7490] px-8 text-[14px] font-bold text-white hover:bg-client-primary disabled:bg-[#E3E8EF] disabled:text-[#72818C] md:w-auto md:min-w-[320px]"
             >
               <Icon name="shopping_basket" className="text-[19px]" />

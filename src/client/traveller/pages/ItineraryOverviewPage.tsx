@@ -11,7 +11,7 @@ import { placesApi } from '@/client/api/placesApi';
 import { referenceApi } from '@/client/api/referenceApi';
 import type { PlaceSummary, ReferenceItem } from '@/client/api/types';
 import { weatherApi, type WeatherResponse } from '@/client/api/weatherApi';
-import { weatherIconName } from '@/client/weather/weatherIcons';
+import { isStormCode, weatherIconName } from '@/client/weather/weatherIcons';
 import { CLIENT_ROUTES, itineraryDayPath, liveMapPath } from '@/client/routePaths';
 import { useClientAuth } from '@/client/auth/clientAuthContext';
 import { useClientSettings } from '@/client/traveller/clientSettings';
@@ -305,7 +305,7 @@ function DayMap({ row, vehicle }: { row: Row; vehicle: GoongVehicle | null }) {
   );
 }
 
-function DayCard({ row, trip, vehicle, forecasts, edit, start, starting, locked, active, open, toggle }: {
+function DayCard({ row, trip, vehicle, forecasts, edit, start, starting, locked, active }: {
   row: Row;
   trip: Overview;
   vehicle: GoongVehicle | null;
@@ -315,8 +315,6 @@ function DayCard({ row, trip, vehicle, forecasts, edit, start, starting, locked,
   starting: number | null;
   locked: boolean;
   active: boolean;
-  open: boolean;
-  toggle: () => void;
 }) {
   const { day, stops, travel: t, local, state, cross } = row;
   const { dayNumber: n, visitDate } = day;
@@ -346,7 +344,12 @@ function DayCard({ row, trip, vehicle, forecasts, edit, start, starting, locked,
             {t.unscheduledCount > 0 && ` · ${t.unscheduledCount} điểm chờ`}</p>
           {t.legCount > 0 && <p className="font-semibold text-cyan-800">{summary}{distance(t.totalTravelDistanceMeters)}</p>}
           {daily && <p className="flex items-center gap-1">
-            <Icon name={weatherIconName(daily.weatherCode)} filled /> {temp(daily.temperatureMax)} / {temp(daily.temperatureMin)}
+            <Icon
+              name={weatherIconName(daily.weatherCode)}
+              filled
+              className={isStormCode(daily.weatherCode) ? 'text-[#B45335]' : 'text-[#3B6FD8]'}
+            />{' '}
+            {temp(daily.temperatureMax)} / {temp(daily.temperatureMin)}
           </p>}
         </div>
         <div>Chi phí dự kiến<p className="font-bold">{money(day.estimatedCost, trip.currency)}</p></div>
@@ -373,13 +376,10 @@ function DayCard({ row, trip, vehicle, forecasts, edit, start, starting, locked,
       )}
 
       {!stops.length && <p className="text-center">Chưa có hoạt động</p>}
-      {t.scheduledCount > 0 && (
-        <button className={light} aria-expanded={open} onClick={toggle}>
-          <Icon name="map" /> {open ? 'Ẩn' : 'Xem'} bản đồ ngày {n}
-        </button>
-      )}
-      {open && t.scheduledCount > 0 && <DayMap row={row} vehicle={vehicle} />}
-
+      {/* Bản đồ luôn hiện cạnh danh sách (màn rộng: cột phải 40%, dính khi cuộn; màn hẹp: nằm trên danh sách).
+          Bản đồ chỉ nhận những điểm đã xếp giờ. */}
+      <div className={t.scheduledCount > 0 ? 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_40%]' : ''}>
+        <div className="min-w-0 space-y-4">
       {groups.map(({ title, list }) => list.length > 0 && (
         <div key={title}>
           {title && <h4 className="mb-2 font-bold text-amber-900">{title}</h4>}
@@ -402,7 +402,12 @@ function DayCard({ row, trip, vehicle, forecasts, edit, start, starting, locked,
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <b className={index ? 'text-cyan-800' : 'text-amber-800'}>{slot(a)}</b>
                       {hour && <span className="flex items-center gap-1">
-                        <Icon name={weatherIconName(hour.weatherCode)} filled />{temp(hour.temperature)}
+                        <Icon
+                          name={weatherIconName(hour.weatherCode)}
+                          filled
+                          className={isStormCode(hour.weatherCode) ? 'text-[#B45335]' : 'text-[#3B6FD8]'}
+                        />
+                        {temp(hour.temperature)}
                       </span>}
                       <span>{money(a.estimatedCost, trip.currency)}</span>
                     </div>
@@ -426,8 +431,16 @@ function DayCard({ row, trip, vehicle, forecasts, edit, start, starting, locked,
           </ol>
         </div>
       ))}
+        </div>
 
-      <footer className="flex flex-wrap items-center gap-2 border-t pt-3">
+        {t.scheduledCount > 0 && (
+          <div className="order-first min-w-0 xl:sticky xl:top-24 xl:order-last">
+            <DayMap row={row} vehicle={vehicle} />
+          </div>
+        )}
+      </div>
+
+      <footer className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
         {row.editable && <button disabled={starting !== null} className={light}
                                  onClick={() => edit({ day, mode: 'add' })}>Thêm địa điểm</button>}
         {state === 'COMPLETED' && <b className="text-emerald-700">Đã hoàn thành ngày {n}</b>}
@@ -715,7 +728,6 @@ function TripView({ data, selectedUrl, reload, saved }: {
   const [target, setTarget] = useState<Target | null>(null);
   const [confirm, setConfirm] = useState<{ n: number; text: string } | null>(null);
   const [starting, setStarting] = useState<number | null>(null);
-  const [openMap, setOpenMap] = useState<number | null>(null);
   const [forecasts, setForecasts] = useState<Forecasts>(new Map());
   const startingRef = useRef(false);
   const mounted = useRef(false);
@@ -857,8 +869,7 @@ function TripView({ data, selectedUrl, reload, saved }: {
                   </div>
                 )}
                 <DayCard row={row} trip={trip} vehicle={vehicle} forecasts={forecasts} edit={setTarget}
-                         active={active} locked={!!previous} starting={starting} start={() => requestStart(row, previous)}
-                         open={openMap === dayId} toggle={() => setOpenMap(openMap === dayId ? null : dayId)} />
+                         active={active} locked={!!previous} starting={starting} start={() => requestStart(row, previous)} />
               </div>
             );
           })}

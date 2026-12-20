@@ -17,6 +17,8 @@ const LoginPage = lazy(() => import('@/client/pages/auth/LoginPage'));
 const RegisterPage = lazy(() => import('@/client/pages/auth/RegisterPage'));
 const ForgotPasswordPage = lazy(() => import('@/client/pages/auth/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('@/client/pages/auth/ResetPasswordPage'));
+const PrivacyPolicyPage = lazy(() => import('@/client/pages/legal/PrivacyPolicyPage'));
+const TermsOfServicePage = lazy(() => import('@/client/pages/legal/TermsOfServicePage'));
 
 // Du khách
 const HomePage = lazy(() => import('@/client/traveller/pages/HomePage'));
@@ -60,6 +62,8 @@ export const clientRoutes: RouteObject[] = [
   {
     element: <ClientRoot />,
     children: [
+      { path: CLIENT_ROUTES.PRIVACY_POLICY, element: <PrivacyPolicyPage /> },
+      { path: CLIENT_ROUTES.TERMS_OF_SERVICE, element: <TermsOfServicePage /> },
       {
         element: <GuestOnlyClient />,
         children: [

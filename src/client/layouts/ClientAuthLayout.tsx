@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect } from 'react';
 import { Brand } from '@/client/ui/Brand';
+import LegalLinks from '@/client/ui/LegalLinks';
 
 /** Khung màn đăng nhập / đăng ký của du khách + đối tác (theo Shell của mobile) */
 export default function ClientAuthLayout({
@@ -18,6 +19,7 @@ export default function ClientAuthLayout({
       <div className="mx-auto w-full max-w-[460px]">
         <Brand />
         {children}
+        <footer className="mt-6"><LegalLinks /></footer>
       </div>
     </div>
   );

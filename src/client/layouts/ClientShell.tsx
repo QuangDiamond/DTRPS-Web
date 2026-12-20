@@ -5,6 +5,7 @@ import NotificationBell from '@/shared/components/NotificationBell';
 import { useClientLive } from '@/client/live/clientLiveContext';
 import { useClientAuth } from '@/client/auth/clientAuthContext';
 import { useClientI18n } from '@/client/i18n/clientI18nContext';
+import LegalLinks from '@/client/ui/LegalLinks';
 import {
   getCachedAutoTranslation,
   hasVietnameseChars,
@@ -479,14 +480,15 @@ export default function ClientShell() {
         </Suspense>
       </main>
 
-      {!fullBleed && siteInfo && (
+      {!fullBleed && (
         <footer className="mt-10 border-t border-[#E6E9EE] bg-white/80 px-4 py-5 text-xs text-[#5E7480] md:px-6 lg:px-10">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
             <span className="font-semibold text-client-ink">
-              {siteInfo.siteName || 'SmartTravel'}
+              {siteInfo?.siteName || 'SmartTravel'}
             </span>
+            <LegalLinks />
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-              {siteInfo.supportEmail && (
+              {siteInfo?.supportEmail && (
                 <a
                   href={`mailto:${siteInfo.supportEmail}`}
                   className="inline-flex items-center gap-1.5 transition hover:text-[#075C66]"
@@ -495,7 +497,7 @@ export default function ClientShell() {
                   <span>{siteInfo.supportEmail}</span>
                 </a>
               )}
-              {siteInfo.supportPhone && (
+              {siteInfo?.supportPhone && (
                 <a
                   href={`tel:${siteInfo.supportPhone.replace(/\s+/g, '')}`}
                   className="inline-flex items-center gap-1.5 transition hover:text-[#075C66]"
@@ -504,7 +506,7 @@ export default function ClientShell() {
                   <span>{siteInfo.supportPhone}</span>
                 </a>
               )}
-              {siteInfo.supportHours && (
+              {siteInfo?.supportHours && (
                 <span className="inline-flex items-center gap-1.5">
                   <Icon name="schedule" className="text-[15px]" />
                   <span>{partnerMode ? siteInfo.supportHours : t(siteInfo.supportHours)}</span>

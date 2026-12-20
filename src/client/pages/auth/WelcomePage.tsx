@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '@/shared/components';
 import { CLIENT_ROUTES } from '@/client/routePaths';
 import { Brand } from '@/client/ui/Brand';
+import LegalLinks from '@/client/ui/LegalLinks';
 
 const HERO_IMAGE = 'https://images.unsplash.com/photo-1528127269322-539801943592?w=1600&q=80';
 
@@ -90,6 +91,7 @@ export default function WelcomePage() {
             className="text-[17px] transition-transform group-hover:translate-x-0.5"
           />
         </Link>
+        <footer className="mt-6"><LegalLinks /></footer>
       </div>
     </div>
   );

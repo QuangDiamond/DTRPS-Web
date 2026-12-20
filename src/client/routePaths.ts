@@ -1,3 +1,5 @@
+import { legalPaths } from '@/shared/legal';
+
 /** Đường dẫn của khu client (du khách + đối tác). Khu admin nằm dưới /admin. */
 export const CLIENT_ROUTES = {
   WELCOME: '/welcome',
@@ -7,6 +9,8 @@ export const CLIENT_ROUTES = {
   FORGOT_PASSWORD: '/forgot-password',
   RESET_PASSWORD: '/reset-password',
   HOME: '/',
+  PRIVACY_POLICY: legalPaths.privacy,
+  TERMS_OF_SERVICE: legalPaths.terms,
   EXPLORE: '/explore',
   EXPLORE_FILTERS: '/explore/filters',
 

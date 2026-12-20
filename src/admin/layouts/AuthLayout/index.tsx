@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import BrandMark from '@/shared/components/BrandMark';
 import type { AuthBrandContent } from '@/admin/types';
 import AuthBrandPanel from './AuthBrandPanel';
+import LegalLinks from '@/shared/components/LegalLinks';
 
 interface AuthLayoutProps {
   brand: AuthBrandContent;
@@ -11,7 +12,7 @@ interface AuthLayoutProps {
 
 /** Khung chung cho Đăng nhập + 3 bước Quên mật khẩu */
 export default function AuthLayout({ brand, children }: AuthLayoutProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   return (
     <main className="flex min-h-screen w-full items-center justify-center bg-surface p-space-md">
@@ -29,9 +30,10 @@ export default function AuthLayout({ brand, children }: AuthLayoutProps) {
               {children}
             </div>
 
-            <p className="mt-space-xl text-center font-body-sm text-body-sm text-on-surface-variant">
+            <footer className="mt-space-xl space-y-3 text-center font-body-sm text-body-sm text-on-surface-variant">
+              <LegalLinks language={i18n.resolvedLanguage?.startsWith('en') ? 'en' : 'vi'} />
               {t('layout.authLayout.copyright')}
-            </p>
+            </footer>
           </div>
         </div>
       </div>

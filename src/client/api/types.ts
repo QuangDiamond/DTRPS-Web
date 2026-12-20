@@ -203,6 +203,7 @@ export interface PlaceDetail {
  * "description") — xem FormOptionService ở backend.
  */
 export interface FormOption {
+  recommendationConfig?: { placesPerDay?: number | null; defaultDiningStyle?: string | null } | null;
   code: string;
   label: string;
   icon: string | null;

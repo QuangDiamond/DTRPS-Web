@@ -8,7 +8,7 @@ import DiningStylePicker from '@/client/traveller/components/DiningStylePicker';
 import type { CategoryGroup, ReferenceItem, TravelPreferences } from '@/client/api/types';
 import { userApi } from '@/client/api/userApi';
 import { CLIENT_ROUTES } from '@/client/routePaths';
-import { EXPERIENCE_TO_CATEGORIES, typesToInterests } from '@/client/traveller/data/planTrip';
+import { typesToInterests } from '@/client/traveller/data/planTrip';
 import { useFormOptions, usePreferenceQuestions } from '@/client/traveller/useFormOptions';
 import { useTraveller } from '@/client/traveller/travellerContext';
 import PageBar from '@/client/ui/PageBar';
@@ -174,8 +174,14 @@ export default function PlanTripPage() {
   const [diningOverride, setDiningOverride] = useState<DiningStyle[] | null>(
     () => draft?.diningOverride ?? null,
   );
-  const [prefersVegetarian, setPrefersVegetarian] = useState(false);
-  const diningStyles: DiningStyle[] = diningOverride ?? (prefersVegetarian ? ['VEGETARIAN'] : []);
+  const [savedNeeds, setSavedNeeds] = useState<string[]>([]);
+  const diningCatalog = useFormOptions("DINING_STYLE");
+  const needsCatalog = useFormOptions("SPECIAL_NEED");
+  const diningDefaults = needsCatalog.options.flatMap((option) => {
+    const code = option.recommendationConfig?.defaultDiningStyle;
+    return code && savedNeeds.includes(option.code) && diningCatalog.options.some((item) => item.code === code) ? [code] : [];
+  });
+  const diningStyles = diningOverride ?? [...new Set(diningDefaults)];
   const [lodgingCodes, setLodgingCodes] = useState<string[]>(() => draft?.lodgingCodes ?? []);
   const [priority, setPriority] = useState<TripRecommendationOptions['priority']>(
     () => draft?.priority ?? 'DEFAULT',
@@ -202,9 +208,11 @@ export default function PlanTripPage() {
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [categoriesFailed, setCategoriesFailed] = useState(false);
   const [pace, setPace] = useState<string>(() => draft?.pace ?? 'BALANCED');
-  const { options: paceOptions } = useFormOptions('PACE');
-  const { options: transportOptions } = useFormOptions('TRANSPORT');
-  const { questions: experienceQuestions } = usePreferenceQuestions();
+  const paceCatalogue = useFormOptions('PACE');
+  const transportCatalogue = useFormOptions('TRANSPORT');
+  const { options: paceOptions } = paceCatalogue;
+  const { options: transportOptions } = transportCatalogue;
+  const { questions: experienceQuestions, loading: questionsLoading, failed: questionsFailed, reload: reloadQuestions } = usePreferenceQuestions();
 
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -280,7 +288,7 @@ export default function PlanTripPage() {
         const preferences = preferencesResult.value;
         setSavedCategoryCodes(initialCategories(groups, preferences));
         setSavedExperiencePreferences(preferences.experiencePreferences);
-        setPrefersVegetarian(preferences.specialNeeds.includes('vegetarian'));
+        setSavedNeeds(preferences.specialNeeds);
       },
     );
     return () => {
@@ -323,6 +331,24 @@ export default function PlanTripPage() {
       setError('Số người phải từ 1 đến 20.');
       return;
     }
+    if (diningCatalog.loading || diningCatalog.failed || needsCatalog.loading || needsCatalog.failed) {
+      if (needsCatalog.failed) needsCatalog.reload();
+      if (diningCatalog.failed) diningCatalog.reload();
+      return setError('Danh mục sở thích chưa tải xong. Hãy thử lại.');
+    }
+    if (questionsLoading || questionsFailed) {
+      if (questionsFailed) reloadQuestions();
+      return setError('Chưa tải được câu hỏi cá nhân hóa. Hãy thử lại.');
+    }
+    if (diningStyles.some((code) => !diningCatalog.options.some((option) => option.code === code))) {
+      return setError('Hãy bỏ hoặc chọn lại phong cách ăn uống đã ngừng sử dụng.');
+    }
+    if (!paceOptions.some((option) => option.code === pace)) {
+      return setError('Hãy chọn nhịp độ đang hoạt động.');
+    }
+    if (transports.some((code) => !transportOptions.some((option) => option.code === code))) {
+      return setError('Hãy bỏ hoặc chọn lại phương tiện đã ngừng sử dụng.');
+    }
     if (transports.length === 0) {
       setError('Hãy chọn ít nhất một phương tiện.');
       return;
@@ -336,16 +362,7 @@ export default function PlanTripPage() {
       return;
     }
 
-    // Khi có lựa chọn hoạt động cụ thể (câu 3, đã trả lời ở Sở thích du lịch), dùng mã tương ứng.
-    // Nếu chưa trả lời, giữ sở thích danh mục đã lưu trong hồ sơ.
-    const hasActivityChoice = savedExperiencePreferences.some((code) =>
-      code.startsWith('EXPERIENCE_'),
-    );
-    const compatibleCodes = new Set(
-      hasActivityChoice
-        ? savedExperiencePreferences.flatMap((code) => EXPERIENCE_TO_CATEGORIES[code] ?? [])
-        : savedCategoryCodes,
-    );
+    const compatibleCodes = new Set(savedCategoryCodes);
     const categoryCodes = [...new Set(typeGroups.flatMap((group) =>
       group.subtypes.filter((subtype) => compatibleCodes.has(subtype.code)).map((subtype) => subtype.code),
     ))].slice(0, 50);
@@ -364,7 +381,7 @@ export default function PlanTripPage() {
         groupSize: members,
         description: null,
         categoryCodes,
-        experiencePreferences: savedExperiencePreferences,
+        experiencePreferences: selectedExperienceOptions.map((option) => option.code),
         travelPace: pace as TravelPace,
       });
 
@@ -545,7 +562,15 @@ export default function PlanTripPage() {
         </SectionCard>
 
         <SectionCard icon="near_me" title="Phương tiện" subtitle="Có thể chọn nhiều phương tiện">
+          {transportCatalogue.loading && <p role="status">Đang tải phương tiện…</p>}
+          {transportCatalogue.failed && <button type="button" onClick={transportCatalogue.reload}>Thử tải lại phương tiện</button>}
           <div className="grid grid-cols-3 gap-2">
+            {!transportCatalogue.loading && !transportCatalogue.failed && transports
+              .filter((code) => !transportOptions.some((option) => option.code === code))
+              .map((code) => <button key={code} type="button"
+                onClick={() => setTransports((items) => items.filter((item) => item !== code))}>
+                Bỏ {code} (đã ngừng sử dụng)
+              </button>)}
             {transportOptions.map((item) => {
               const value = item.code as TripTransport;
               return (
@@ -564,7 +589,7 @@ export default function PlanTripPage() {
           </div>
         </SectionCard>
         <SectionCard icon="restaurant" title="Ăn uống" subtitle="Có thể chọn nhiều phong cách">
-          <DiningStylePicker value={diningStyles} onChange={setDiningOverride} />
+          <DiningStylePicker value={diningStyles} onChange={setDiningOverride} catalogue={diningCatalog} />
         </SectionCard>
         <SectionCard icon="place" title="Nghỉ ngơi" subtitle="Chọn loại lưu trú hoặc để trống để xem tất cả">
           <div className="flex flex-wrap gap-2">
@@ -644,6 +669,8 @@ export default function PlanTripPage() {
             title="Nhịp độ chuyến đi"
             subtitle="Tần suất và mật độ hoạt động"
           >
+            {paceCatalogue.loading && <p role="status">Đang tải nhịp độ…</p>}
+            {paceCatalogue.failed && <button type="button" onClick={paceCatalogue.reload}>Thử tải lại nhịp độ</button>}
             <div role="radiogroup" aria-label="Nhịp độ chuyến đi" className="grid gap-2 sm:grid-cols-3">
               {paceOptions.map((item) => {
                 const selected = item.code === pace;
@@ -673,7 +700,7 @@ export default function PlanTripPage() {
                         {item.label}
                       </span>
                       <span className="text-[10px] font-semibold text-[#0891B2]">
-                        {item.extra?.perDay ? String(item.extra.perDay) : ''}
+                        {item.recommendationConfig?.placesPerDay ? item.recommendationConfig.placesPerDay + ' điểm/ngày' : ''}
                       </span>
                     </span>
                     <span className="mt-0.5 block text-[11px] text-[#72818C]">

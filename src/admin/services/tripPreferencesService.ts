@@ -14,24 +14,8 @@ import type {
 import { ENDPOINTS } from './endpoints';
 import { apiRequest } from './httpClient';
 
-interface ApiFormOption {
-  id: number;
-  code: string;
-  label: string;
-  icon: string | null;
-  extra: Record<string, unknown> | null;
-  sortOrder: number;
-  active: boolean;
-}
-
-interface ApiQuestionOption {
-  id: number;
-  code: string;
-  emoji: string | null;
-  label: string;
-  sortOrder: number;
-  active: boolean;
-}
+type ApiFormOption = Omit<FormOption, 'id'> & { id: number };
+type ApiQuestionOption = Omit<PreferenceQuestionOption, 'id'> & { id: number };
 
 interface ApiQuestion {
   id: number;

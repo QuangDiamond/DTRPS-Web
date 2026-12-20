@@ -8,12 +8,26 @@ export interface FormOptionGroup {
   label: string;
 }
 
+export interface RecommendationOptionConfig {
+  semanticPhrase?: string | null;
+  categoryCodes?: string[];
+  matchingKeywords?: string[];
+  placesPerDay?: number | null;
+  recommendationReason?: string | null;
+  recommendationCaution?: string | null;
+  budgetUpperBound?: number | null;
+  excludedCategoryCodes?: string[];
+  limitedMobility?: boolean;
+  defaultDiningStyle?: string | null;
+}
+
 export interface FormOption {
   id: string;
   code: string;
   label: string;
   icon: string | null;
   extra: Record<string, unknown> | null;
+  recommendationConfig?: RecommendationOptionConfig | null;
   sortOrder: number;
   active: boolean;
 }
@@ -24,6 +38,7 @@ export interface FormOptionInput {
   label: string;
   icon: string | null;
   extra: Record<string, unknown> | null;
+  recommendationConfig?: RecommendationOptionConfig | null;
   sortOrder: number;
 }
 
@@ -34,6 +49,7 @@ export interface PreferenceQuestionOption {
   label: string;
   sortOrder: number;
   active: boolean;
+  recommendationConfig?: RecommendationOptionConfig | null;
 }
 
 export interface PreferenceQuestion {
@@ -60,4 +76,5 @@ export interface PreferenceQuestionOptionInput {
   emoji: string | null;
   label: string;
   sortOrder: number;
+  recommendationConfig?: RecommendationOptionConfig | null;
 }

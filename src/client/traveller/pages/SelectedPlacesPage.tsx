@@ -6,6 +6,7 @@ import { tripFlowApi, type TravelPlanResponse, type TripPlace } from '@/client/a
 import { CLIENT_ROUTES, editPlanPath, suggestionPath } from '@/client/routePaths';
 import { readClientSettings, useClientSettings } from '@/client/traveller/clientSettings';
 import { distanceBetween, formatMeters, type Coordinate } from '@/client/traveller/navigation/geo';
+import { useFormOptions } from '@/client/traveller/useFormOptions';
 import { ConfirmDialog, Dialog, NoticeToast } from '@/client/ui/Overlay';
 import PageBar from '@/client/ui/PageBar';
 import { routeNotice, useNotice } from '@/client/ui/useNotice';
@@ -17,11 +18,6 @@ type Origin = { point: Coordinate; label: string; gps: boolean };
 
 const money = new Intl.NumberFormat('vi-VN');
 const transport = { CAR: 'Ô tô', MOTORBIKE: 'Xe máy', BOTH: 'Ô tô / Xe máy' };
-const paces = {
-  RELAXED: { name: 'Thư thả', perDay: 3 },
-  BALANCED: { name: 'Cân bằng', perDay: 4 },
-  PACKED: { name: 'Dày đặc', perDay: 6 },
-};
 const primary = 'rounded-full bg-[#0E7490] px-4 py-3 text-sm font-bold text-white disabled:opacity-50';
 const secondary = 'rounded-full bg-[#E3F9FB] px-4 py-3 text-sm font-bold text-[#0E7490] disabled:opacity-50';
 
@@ -236,6 +232,7 @@ export default function SelectedPlacesPage() {
 }
 
 function Selection({ id }: { id: number }) {
+  const { options: paceOptions } = useFormOptions('PACE');
   const navigate = useNavigate();
   const location = useLocation();
   const { locationEnabled } = useClientSettings();
@@ -285,7 +282,11 @@ function Selection({ id }: { id: number }) {
   const plan = data?.plan;
   const places = data?.places ?? [];
   const days = plan ? dayCount(plan) : 0;
-  const pace = (plan && paces[plan.travelPace]) || paces.BALANCED;
+  const paceOption = paceOptions.find((option) => option.code === plan?.travelPace);
+  const pace = {
+    name: paceOption?.label ?? plan?.travelPace ?? 'Nhịp độ',
+    perDay: paceOption?.recommendationConfig?.placesPerDay ?? 4,
+  };
   const editable = plan?.status === 'DRAFT' || plan?.status === 'PLANNED';
   const busy = pending !== null;
   const generating = pending === 'generate';

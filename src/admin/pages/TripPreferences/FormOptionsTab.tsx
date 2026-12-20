@@ -2,7 +2,8 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { Button, Icon, Modal, PageLoader, ToggleSwitch } from '@/shared/components';
 import { useToast } from '@/admin/hooks/useToast';
 import { formOptionService } from '@/admin/services/tripPreferencesService';
-import type { FormOption, FormOptionGroup } from '@/admin/types';
+import type { FormOption, FormOptionGroup, RecommendationOptionConfig } from '@/admin/types';
+import RecommendationFields from './RecommendationFields';
 import { getErrorMessage } from '@/shared/utils/error';
 import { FormField } from '@/admin/pages/PlaceCatalog/components/EditorSection';
 import { INPUT_CLASS } from '@/admin/pages/PlaceCatalog/placeEditorUtils';
@@ -18,7 +19,6 @@ interface ExtraField {
 /** Các trường phụ hiển thị thành ô nhập riêng cho từng nhóm — admin không cần biết đến JSON. */
 const EXTRA_FIELDS: Record<string, ExtraField[]> = {
   PACE: [
-    { key: 'perDay', label: 'Số điểm tham quan mỗi ngày', hint: 'Ví dụ: 2-3 điểm/ngày' },
     { key: 'description', label: 'Mô tả chi tiết', multiline: true },
   ],
 };
@@ -26,6 +26,8 @@ const EXTRA_FIELDS: Record<string, ExtraField[]> = {
 interface Draft {
   /** undefined = thêm mới */
   option?: FormOption;
+  code?: string;
+  recommendationConfig: RecommendationOptionConfig;
   label: string;
   icon: string;
   /** Giá trị của các trường phụ (xem EXTRA_FIELDS), theo key */
@@ -109,6 +111,7 @@ export default function FormOptionsTab() {
   const openNew = () => {
     setDraftError('');
     setDraft({
+      recommendationConfig: {},
       label: '',
       icon: '',
       extraValues: Object.fromEntries(extraFields.map((field) => [field.key, ''])),
@@ -122,6 +125,7 @@ export default function FormOptionsTab() {
     setDraftError('');
     setDraft({
       option,
+      recommendationConfig: option.recommendationConfig ?? {},
       label: option.label,
       icon: option.icon ?? '',
       extraValues: Object.fromEntries(
@@ -138,7 +142,11 @@ export default function FormOptionsTab() {
       setDraftError('Vui lòng nhập nhãn hiển thị.');
       return;
     }
-    const code = draft.option ? draft.option.code : slugifyCode(draft.label, existingCodes());
+    const code = draft.option?.code ?? (draft.code?.trim() || slugifyCode(draft.label, existingCodes()));
+    if (!/^[a-zA-Z0-9_]{1,50}$/.test(code) || !draft.recommendationConfig.semanticPhrase?.trim()) {
+      setDraftError('Mã chỉ gồm chữ, số và dấu gạch dưới. Hãy nhập cụm từ ngữ nghĩa.');
+      return;
+    }
     setSaving(true);
     setDraftError('');
     // Giữ nguyên các khoá cũ (nếu có) ngoài những trường đang hiển thị, chỉ cập nhật trường đang sửa.
@@ -154,6 +162,7 @@ export default function FormOptionsTab() {
       label: draft.label.trim(),
       icon: draft.icon.trim() || null,
       extra,
+      recommendationConfig: draft.recommendationConfig,
       sortOrder: draft.sortOrder,
     };
     try {
@@ -253,6 +262,12 @@ export default function FormOptionsTab() {
           title={draft.option ? 'Sửa tuỳ chọn' : 'Thêm tuỳ chọn mới'}
         >
           <form onSubmit={(event) => void save(event)} noValidate className="flex flex-col gap-4">
+            {!draft.option && <FormField label="Mã tùy chọn" hint="Có thể để trống để tạo mã từ tên. Mã được giữ cố định sau khi lưu.">
+              <input className={INPUT_CLASS} maxLength={50} value={draft.code ?? ''}
+                onChange={(event) => setDraft({ ...draft, code: event.target.value })} />
+            </FormField>}
+            <RecommendationFields group={activeGroup ?? ''} value={draft.recommendationConfig}
+              onChange={(recommendationConfig) => setDraft({ ...draft, recommendationConfig })} />
             <FormField label="Nhãn hiển thị" required>
               <input
                 value={draft.label}

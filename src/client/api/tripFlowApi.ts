@@ -1,19 +1,18 @@
 import { clientRequest } from './http';
 
 // Kế hoạch và sở thích du lịch
-export type TravelPace = 'RELAXED' | 'BALANCED' | 'PACKED';
+export type TravelPace = string;
 
 export type PlanStatus = 'DRAFT' | 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 
-export type TripTransport = 'walk' | 'car' | 'motorbike';
+export type TripTransport = string;
 
-export type DiningStyle =
-  'VEGETARIAN' | 'LOCAL' | 'INTERNATIONAL' | 'SEAFOOD' | 'BUFFET' | 'FAST_FOOD' | 'PASTRIES';
+export type DiningStyle = string;
 
 export interface TripRecommendationOptions {
   provinceCodes: string[];
   transports?: TripTransport[];
-  transport?: TripTransport | 'bus' | 'train' | 'plane' | null;
+  transport?: TripTransport | null;
   dining?: 'ANY' | DiningStyle | null;
   diningStyles?: DiningStyle[] | null;
   lodgingCodes: string[];

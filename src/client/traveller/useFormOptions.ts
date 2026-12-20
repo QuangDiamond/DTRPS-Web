@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { errorMessage } from '@/client/api/http';
 import { referenceApi } from '@/client/api/referenceApi';
 import type { FormOption, PreferenceQuestion } from '@/client/api/types';
@@ -9,13 +9,18 @@ import type { FormOption, PreferenceQuestion } from '@/client/api/types';
  * DiningStylePicker) — xem FormOptionService ở backend.
  */
 export function useFormOptions(
-  groupCode: 'COMPANION' | 'BUDGET' | 'PACE' | 'DINING_STYLE' | 'TRANSPORT',
+  groupCode: 'COMPANION' | 'BUDGET' | 'PACE' | 'DINING_STYLE' | 'TRANSPORT' | 'SPECIAL_NEED',
+  enabled = true,
 ) {
   const [options, setOptions] = useState<FormOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [version, setVersion] = useState(0);
+  const reload = useCallback(() => setVersion((current) => current + 1), []);
 
   useEffect(() => {
+    if (!enabled) return;
+    window.addEventListener('focus', reload);
     let cancelled = false;
     setLoading(true);
     setFailed(false);
@@ -35,10 +40,11 @@ export function useFormOptions(
       });
     return () => {
       cancelled = true;
+      window.removeEventListener('focus', reload);
     };
-  }, [groupCode]);
+  }, [groupCode, enabled, reload, version]);
 
-  return { options, loading, failed };
+  return { options, loading, failed, reload };
 }
 
 /** Câu hỏi cá nhân hóa (purpose/style/experience/memory...) — thay cho EXPERIENCE_QUESTIONS cũ. */
@@ -46,9 +52,14 @@ export function usePreferenceQuestions() {
   const [questions, setQuestions] = useState<PreferenceQuestion[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [version, setVersion] = useState(0);
+  const reload = useCallback(() => setVersion((current) => current + 1), []);
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setFailed(false);
+    window.addEventListener('focus', reload);
     referenceApi
       .preferenceQuestions()
       .then((result) => {
@@ -65,8 +76,9 @@ export function usePreferenceQuestions() {
       });
     return () => {
       cancelled = true;
+      window.removeEventListener('focus', reload);
     };
-  }, []);
+  }, [reload, version]);
 
-  return { questions, loading, failed };
+  return { questions, loading, failed, reload };
 }

@@ -2,7 +2,8 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { Button, Icon, Modal, PageLoader, ToggleSwitch } from '@/shared/components';
 import { useToast } from '@/admin/hooks/useToast';
 import { preferenceQuestionService } from '@/admin/services/tripPreferencesService';
-import type { PreferenceQuestion, PreferenceQuestionOption } from '@/admin/types';
+import type { PreferenceQuestion, PreferenceQuestionOption, RecommendationOptionConfig } from '@/admin/types';
+import RecommendationFields from './RecommendationFields';
 import { getErrorMessage } from '@/shared/utils/error';
 import { FormField } from '@/admin/pages/PlaceCatalog/components/EditorSection';
 import { INPUT_CLASS } from '@/admin/pages/PlaceCatalog/placeEditorUtils';
@@ -21,6 +22,8 @@ interface OptionDraft {
   questionId: string;
   /** undefined = thêm mới */
   option?: PreferenceQuestionOption;
+  code?: string;
+  recommendationConfig: RecommendationOptionConfig;
   emoji: string;
   label: string;
   sortOrder: number;
@@ -160,6 +163,7 @@ export default function PreferenceQuestionsTab() {
     setDraftError('');
     setOptionDraft({
       questionId: question.id,
+      recommendationConfig: {},
       emoji: '',
       label: '',
       sortOrder: question.options.length + 1,
@@ -171,6 +175,7 @@ export default function PreferenceQuestionsTab() {
     setOptionDraft({
       questionId: question.id,
       option,
+      recommendationConfig: option.recommendationConfig ?? {},
       emoji: option.emoji ?? '',
       label: option.label,
       sortOrder: option.sortOrder,
@@ -188,10 +193,14 @@ export default function PreferenceQuestionsTab() {
     }
     const code = optionDraft.option
       ? optionDraft.option.code
-      : slugifyCode(
+      : optionDraft.code?.trim() || slugifyCode(
           optionDraft.label,
-          question.options.map((item) => item.code),
+          questions.flatMap((item) => item.options.map((option) => option.code)),
         );
+    if (!/^[a-zA-Z0-9_]{1,50}$/.test(code) || !optionDraft.recommendationConfig.semanticPhrase?.trim()) {
+      setDraftError('Mã chỉ gồm chữ, số và dấu gạch dưới. Hãy nhập cụm từ ngữ nghĩa.');
+      return;
+    }
     setSaving(true);
     setDraftError('');
     const input = {
@@ -199,6 +208,7 @@ export default function PreferenceQuestionsTab() {
       emoji: optionDraft.emoji.trim() || null,
       label: optionDraft.label.trim(),
       sortOrder: optionDraft.sortOrder,
+      recommendationConfig: optionDraft.recommendationConfig,
     };
     try {
       const saved = optionDraft.option
@@ -427,6 +437,12 @@ export default function PreferenceQuestionsTab() {
                 className={INPUT_CLASS}
               />
             </FormField>
+            {!optionDraft.option && <FormField label="Mã lựa chọn" hint="Có thể để trống để tạo mã từ tên. Mã được giữ cố định sau khi lưu.">
+              <input className={INPUT_CLASS} maxLength={50} value={optionDraft.code ?? ''}
+                onChange={(event) => setOptionDraft({ ...optionDraft, code: event.target.value })} />
+            </FormField>}
+            <RecommendationFields group="EXPERIENCE" value={optionDraft.recommendationConfig}
+              onChange={(recommendationConfig) => setOptionDraft({ ...optionDraft, recommendationConfig })} />
             <FormField label="Thứ tự hiển thị" required>
               <input
                 type="number"

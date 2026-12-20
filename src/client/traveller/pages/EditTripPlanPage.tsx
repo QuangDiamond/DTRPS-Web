@@ -540,7 +540,7 @@ export default function EditTripPlanPage() {
                 >
                   <span className="block text-[12px] font-bold text-[#13364A]">{item.label}</span>
                   <span className="block text-[10px] text-[#0891B2]">
-                    {item.extra?.perDay ? String(item.extra.perDay) : ''}
+                    {item.recommendationConfig?.placesPerDay ? item.recommendationConfig.placesPerDay + ' điểm/ngày' : ''}
                   </span>
                 </button>
               );

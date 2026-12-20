@@ -58,13 +58,3 @@ export function typesToInterests(
   return [...tags];
 }
 
-/** Chỉ ánh xạ các hoạt động cụ thể ở câu 3. Không suy diễn mục đích/phong cách thành danh mục. */
-export const EXPERIENCE_TO_CATEGORIES: Record<string, readonly string[]> = {
-  EXPERIENCE_NATURE: ['park', 'scenicSpot', 'beach'],
-  EXPERIENCE_FOOD: ['restaurant', 'localEatery', 'cafe'],
-  EXPERIENCE_PHOTO: ['checkinSpot', 'scenicSpot'],
-  EXPERIENCE_OUTDOOR: ['park', 'scenicSpot', 'amusementPark', 'beach'],
-  EXPERIENCE_ART_CULTURE: ['heritage', 'craftVillage'],
-  EXPERIENCE_WELLNESS: ['resort'],
-};
-

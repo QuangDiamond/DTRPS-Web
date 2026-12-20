@@ -4,11 +4,14 @@ import { useFormOptions } from '@/client/traveller/useFormOptions';
 export default function DiningStylePicker({
   value,
   onChange,
+  catalogue,
 }: {
   value: DiningStyle[];
+  catalogue?: ReturnType<typeof useFormOptions>;
   onChange: (value: DiningStyle[]) => void;
 }) {
-  const { options, loading, failed } = useFormOptions('DINING_STYLE');
+  const ownCatalogue = useFormOptions('DINING_STYLE', !catalogue);
+  const { options, loading, failed, reload } = catalogue ?? ownCatalogue;
 
   const buttonClass = (selected: boolean) =>
     `min-h-9 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-[#0891B2] ${
@@ -44,9 +47,16 @@ export default function DiningStylePicker({
           </button>
         );
       })}
+      {!loading && !failed && value.filter((code) => !options.some((option) => option.code === code)).map((code) => (
+        <button key={code} type="button" className={buttonClass(true)} onClick={() => onChange(value.filter((item) => item !== code))}>
+          {code} · Đã ngừng sử dụng (bấm để bỏ)
+        </button>
+      ))}
       {loading && <span className="text-[11px] text-[#617580]">Đang tải...</span>}
       {failed && (
-        <span className="text-[11px] text-[#B42318]">Không tải được danh sách phong cách.</span>
+        <button className="text-xs text-[#B42318] underline" type="button" onClick={reload}>
+          Không tải được danh sách phong cách. Thử lại
+        </button>
       )}
     </div>
   );

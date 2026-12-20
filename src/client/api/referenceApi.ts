@@ -24,7 +24,7 @@ export const referenceApi = {
     clientRequest<ReferenceItem[]>('/reference/special-needs'),
 
   /** GET /api/reference/form-options/{groupCode} — admin-managed, xem FormOptionService. */
-  formOptions: (groupCode: 'COMPANION' | 'BUDGET' | 'PACE' | 'DINING_STYLE' | 'TRANSPORT') =>
+  formOptions: (groupCode: 'COMPANION' | 'BUDGET' | 'PACE' | 'DINING_STYLE' | 'TRANSPORT' | 'SPECIAL_NEED') =>
     clientRequest<FormOption[]>(`/reference/form-options/${groupCode}`, {
       auth: false,
     }),

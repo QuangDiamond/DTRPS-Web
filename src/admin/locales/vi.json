@@ -879,6 +879,7 @@
       "rejectedNotice": "Đối tác có thể sửa và gửi lại; hồ sơ sẽ quay về hàng chờ.",
       "approvedNotice": "Địa điểm đang hiển thị. Mọi thay đổi của đối tác sẽ đến dưới dạng bản sửa.",
       "suspendedNotice": "Địa điểm đang tạm ẩn với du khách.",
+      "suspendReason": "Lý do tạm ẩn",
       "previous": "Ảnh trước",
       "next": "Ảnh sau",
       "close": "Đóng",
@@ -903,6 +904,8 @@
       "approve": "Duyệt",
       "reject": "Từ chối",
       "approveListing": "Duyệt & công khai",
+      "suspendListing": "Tạm ẩn địa điểm",
+      "restoreListing": "Hiện lại địa điểm",
       "approveRevision": "Áp dụng bản sửa"
     },
     "approve": {
@@ -920,6 +923,19 @@
       "placeholder": "Ví dụ: Tọa độ chưa đúng vị trí cửa hàng...",
       "required": "Vui lòng nhập lý do từ chối",
       "confirm": "Từ chối địa điểm"
+    },
+    "suspendListing": {
+      "title": "Tạm ẩn địa điểm",
+      "description": "Địa điểm sẽ ngừng hiển thị với du khách và gợi ý AI. Lý do sẽ được gửi thông báo realtime cho đối tác.",
+      "reasonLabel": "Lý do tạm ẩn",
+      "placeholder": "Ví dụ: Hình ảnh hoặc thông tin địa điểm vi phạm quy định...",
+      "required": "Vui lòng nhập lý do tạm ẩn",
+      "confirm": "Xác nhận tạm ẩn"
+    },
+    "restoreListing": {
+      "title": "Hiện lại địa điểm?",
+      "message": "<c0>{{name}}</c0> sẽ hiển thị trở lại với du khách và gửi thông báo cho đối tác.",
+      "confirm": "Hiện lại địa điểm"
     },
     "rejectRevision": {
       "title": "Từ chối bản sửa",
@@ -976,6 +992,8 @@
     "toast": {
       "listingApproved": "Đã duyệt và công khai {{name}}",
       "listingRejected": "Đã từ chối địa điểm {{name}}",
+      "listingSuspended": "Đã tạm ẩn địa điểm {{name}}",
+      "listingRestored": "Đã mở hiển thị lại địa điểm {{name}}",
       "revisionApproved": "Đã áp dụng bản sửa cho {{name}}",
       "revisionRejected": "Đã từ chối bản sửa của {{name}}",
       "failed": "Không thực hiện được: {{message}}"

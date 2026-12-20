@@ -17,7 +17,12 @@ import { listingReviewService } from '@/admin/services/listingReviewService';
 import type { ReviewListing } from '@/admin/types';
 import { getErrorMessage } from '@/shared/utils/error';
 import PlaceContentView, { Row, Section } from './components/PlaceContentView';
-import { ApproveDialog, RejectListingDialog } from './components/ReviewDialogs';
+import {
+  ApproveDialog,
+  RejectListingDialog,
+  RestoreListingDialog,
+  SuspendListingDialog,
+} from './components/ReviewDialogs';
 import { ListingStatusBadge } from './components/StatusBadges';
 import { displayDate } from './placeReviewUtils';
 
@@ -61,13 +66,13 @@ function ListingReviewContent({
   const { t } = useTranslation();
   const { showToast } = useToast();
   const review = useListingReview();
-  const [dialog, setDialog] = useState<'approve' | 'reject' | null>(null);
+  const [dialog, setDialog] = useState<'approve' | 'reject' | 'suspend' | 'restore' | null>(null);
   const [busy, setBusy] = useState(false);
   const notice = NOTICE[listing.status];
 
   const run = async (
     task: Promise<ReviewListing>,
-    toastKey: 'listingApproved' | 'listingRejected',
+    toastKey: 'listingApproved' | 'listingRejected' | 'listingSuspended' | 'listingRestored',
   ) => {
     setBusy(true);
     try {
@@ -104,6 +109,14 @@ function ListingReviewContent({
                   {t('placeReview.actions.approveListing')}
                 </Button>
               </>
+            ) : listing.status === 'approved' ? (
+              <Button variant="danger" icon="visibility_off" onClick={() => setDialog('suspend')}>
+                {t('placeReview.actions.suspendListing')}
+              </Button>
+            ) : listing.status === 'suspended' ? (
+              <Button icon="visibility" onClick={() => setDialog('restore')}>
+                {t('placeReview.actions.restoreListing')}
+              </Button>
             ) : undefined
           }
         />
@@ -140,6 +153,12 @@ function ListingReviewContent({
                   value={listing.statusNote ?? t('placeReview.detail.noReason')}
                 />
               )}
+              {listing.status === 'suspended' && (
+                <Row
+                  label={t('placeReview.detail.suspendReason')}
+                  value={listing.statusNote ?? t('placeReview.detail.noReason')}
+                />
+              )}
             </dl>
           </Section>
         }
@@ -161,6 +180,24 @@ function ListingReviewContent({
           onConfirm={(reason) =>
             void run(review.rejectListing(listing.id, reason), 'listingRejected')
           }
+          onClose={() => !busy && setDialog(null)}
+        />
+      )}
+      {dialog === 'suspend' && (
+        <SuspendListingDialog
+          name={listing.name}
+          busy={busy}
+          onConfirm={(reason) =>
+            void run(review.suspendListing(listing.id, reason), 'listingSuspended')
+          }
+          onClose={() => !busy && setDialog(null)}
+        />
+      )}
+      {dialog === 'restore' && (
+        <RestoreListingDialog
+          name={listing.name}
+          busy={busy}
+          onConfirm={() => void run(review.restoreListing(listing.id), 'listingRestored')}
           onClose={() => !busy && setDialog(null)}
         />
       )}

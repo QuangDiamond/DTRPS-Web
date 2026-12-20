@@ -111,37 +111,46 @@ interface Checkout {
 const BASE = '/partner';
 
 export const adApi = {
+  // Lay danh sach goi quang cao dang mo ban
   packages: () => clientRequest<AdPackage[]>(`${BASE}/ad-packages`),
+  // Lay trang thai goi hien tai, don cho thanh toan va so dia diem hop le
   state: () => clientRequest<AdPartnerState>(`${BASE}/ad-subscription`),
+  // Tao don mua goi moi -> BE tao don PENDING va tra ve checkoutUrl cua PayOS
   checkout: (packageId: number) =>
     clientRequest<Checkout>(`${BASE}/ad-subscription/checkout`, {
       method: 'POST',
       body: { packageId },
     }),
+  // Tao don gia han goi dang chay -> BE tra ve checkoutUrl cua PayOS
   renew: () => clientRequest<Checkout>(`${BASE}/ad-subscription/renew`, { method: 'POST' }),
+  // Lay lich su cac giao dich thanh toan cua doi tac
   payments: (page = 0, size = 10) =>
     clientRequest<Paged<AdPayment>>(`${BASE}/payments?page=${page}&size=${size}`),
-  /** Backend tự hỏi lại PayOS, không dựa vào tham số trên URL trả về */
+  // Hoi trang thai 1 don (BE tu doi soat lai voi PayOS, khong tin query tren URL)
   payment: (orderCode: string) =>
     clientRequest<AdPayment>(`${BASE}/payments/${encodeURIComponent(orderCode)}`),
+  // Huy don dang cho thanh toan (BE hoi PayOS truoc de tranh huy nham don da tra tien)
   cancelPayment: (orderCode: string) =>
     clientRequest<AdPayment>(`${BASE}/payments/${encodeURIComponent(orderCode)}/cancel`, {
       method: 'POST',
     }),
-  /** "Tôi đã thanh toán": hỏi lại PayOS ngay */
+  // Nut "Toi da thanh toan, kiem tra lai": yeu cau BE hoi lai PayOS ngay lap tuc
   checkPayment: (orderCode: string) =>
     clientRequest<AdPayment>(`${BASE}/payments/${encodeURIComponent(orderCode)}/check`, {
       method: 'POST',
     }),
+  // Gui phieu bao su co thanh toan (kem thong tin chuyen khoan va anh bien lai) cho Admin
   reportIssue: (orderCode: string, input: AdPaymentIssueInput) =>
     clientRequest<void>(`${BASE}/payments/${encodeURIComponent(orderCode)}/issues`, {
       method: 'POST',
       body: input,
     }),
+  // Lay danh sach dia diem cua doi tac de chon quang cao
   slots: () => clientRequest<AdSlots>(`${BASE}/ad-slots`),
+  // Luu danh sach dia diem duoc chon quang cao (+ anh banner rieng neu co)
   saveSlots: (items: AdSlotInput[]) =>
     clientRequest<AdSlots>(`${BASE}/ad-slots`, { method: 'PUT', body: { items } }),
-  /** Công khai: địa điểm được tài trợ ở trang chủ */
+  // API cong khai: lay danh sach dia diem duoc tai tro hien thi o trang chu du khach
   featured: (limit = 8) =>
     clientRequest<FeaturedPlace[]>(`/featured-places?limit=${limit}`, { auth: false }),
 };

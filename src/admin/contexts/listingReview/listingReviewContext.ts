@@ -17,6 +17,8 @@ export interface ListingReviewContextValue {
   refresh: () => void;
   approveListing: (id: string) => Promise<ReviewListing>;
   rejectListing: (id: string, reason: string) => Promise<ReviewListing>;
+  suspendListing: (id: string, reason: string) => Promise<ReviewListing>;
+  restoreListing: (id: string) => Promise<ReviewListing>;
   approveRevision: (id: string, note?: string) => Promise<RevisionDetail>;
   rejectRevision: (
     id: string,

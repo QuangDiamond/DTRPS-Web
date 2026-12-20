@@ -56,11 +56,14 @@ function LocationCard({ listing }: { listing: BusinessListing }) {
           <Icon name="location_on" className="text-[15px] text-client-primary" />
           <span className="line-clamp-2">{listing.address}</span>
         </p>
-        {listing.status === 'REJECTED' && listing.statusNote && (
-          <p className="mt-2 line-clamp-2 rounded-lg bg-[#FCE4E3] px-2 py-1 text-[11px] text-[#9A2D2D]">
-            {listing.statusNote}
-          </p>
-        )}
+        {(listing.status === 'REJECTED' || listing.status === 'SUSPENDED') &&
+          listing.statusNote && (
+            <p className="mt-2 line-clamp-2 rounded-lg bg-[#FCE4E3] px-2 py-1 text-[11px] text-[#9A2D2D]">
+              {listing.status === 'SUSPENDED'
+                ? `Lý do tạm ẩn: ${listing.statusNote}`
+                : listing.statusNote}
+            </p>
+          )}
         <p className="mt-auto pt-3 text-[11px] text-client-muted">
           {listing.approvedAt
             ? `Duyệt ngày ${formatDate(listing.approvedAt)}`

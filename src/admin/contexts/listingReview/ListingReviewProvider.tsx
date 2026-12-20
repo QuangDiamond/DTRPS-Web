@@ -58,6 +58,15 @@ export default function ListingReviewProvider({ children }: { children: ReactNod
     (id: string, reason: string) => listingReviewService.rejectListing(id, reason).then(afterWrite),
     [afterWrite],
   );
+  const suspendListing = useCallback(
+    (id: string, reason: string) =>
+      listingReviewService.suspendListing(id, reason).then(afterWrite),
+    [afterWrite],
+  );
+  const restoreListing = useCallback(
+    (id: string) => listingReviewService.restoreListing(id).then(afterWrite),
+    [afterWrite],
+  );
   const approveRevision = useCallback(
     (id: string, note?: string) => listingReviewService.approveRevision(id, note).then(afterWrite),
     [afterWrite],
@@ -76,6 +85,8 @@ export default function ListingReviewProvider({ children }: { children: ReactNod
       refresh,
       approveListing,
       rejectListing,
+      suspendListing,
+      restoreListing,
       approveRevision,
       rejectRevision,
     }),
@@ -86,6 +97,8 @@ export default function ListingReviewProvider({ children }: { children: ReactNod
       refresh,
       approveListing,
       rejectListing,
+      suspendListing,
+      restoreListing,
       approveRevision,
       rejectRevision,
     ],

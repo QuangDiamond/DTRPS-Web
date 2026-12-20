@@ -152,6 +152,19 @@ export const listingReviewService = {
       }),
     ),
 
+  suspendListing: async (id: string, reason: string): Promise<ReviewListing> =>
+    toListing(
+      await apiRequest<ApiListing>(ENDPOINTS.listingReview.suspend(id), {
+        method: 'POST',
+        body: { reason },
+      }),
+    ),
+
+  restoreListing: async (id: string): Promise<ReviewListing> =>
+    toListing(
+      await apiRequest<ApiListing>(ENDPOINTS.listingReview.restore(id), { method: 'POST' }),
+    ),
+
   getRevision: async (id: string): Promise<RevisionDetail> => {
     const result = await apiRequest<{ revision: ApiRevision; current: ApiListing }>(
       ENDPOINTS.listingReview.revision(id),

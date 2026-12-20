@@ -8,13 +8,30 @@ export class ClientApiError extends Error {
   readonly status: number;
   /** Lỗi theo từng trường khi dữ liệu gửi lên không hợp lệ (400) */
   readonly fieldErrors: Record<string, string>;
+  /** Thời gian máy chủ yêu cầu chờ (ms) theo header Retry-After, null nếu không có hoặc không đọc được */
+  readonly retryAfterMs: number | null;
 
-  constructor(message: string, status: number, fieldErrors: Record<string, string> = {}) {
+  constructor(
+    message: string,
+    status: number,
+    fieldErrors: Record<string, string> = {},
+    retryAfterMs: number | null = null,
+  ) {
     super(message);
     this.name = 'ClientApiError';
     this.status = status;
     this.fieldErrors = fieldErrors;
+    this.retryAfterMs = retryAfterMs;
   }
+}
+
+/** Retry-After: số giây hoặc một mốc thời gian HTTP. Trình duyệt chỉ đọc được nếu backend expose header này. */
+function parseRetryAfter(value: string | null): number | null {
+  if (!value) return null;
+  const seconds = Number(value.trim());
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.round(seconds * 1000);
+  const at = Date.parse(value);
+  return Number.isFinite(at) ? Math.max(0, at - Date.now()) : null;
 }
 
 /** Phiên đăng nhập do ClientAuthProvider đăng ký vào */
@@ -52,16 +69,20 @@ const NETWORK_ERROR = 'Không kết nối được máy chủ, vui lòng kiểm 
 const TIMEOUT_ERROR = 'Máy chủ phản hồi quá lâu, vui lòng thử lại';
 const FALLBACK_ERROR = 'Không thể xử lý yêu cầu, vui lòng thử lại';
 
-function parseError(status: number, payload: unknown): ClientApiError {
+function parseError(
+  status: number,
+  payload: unknown,
+  retryAfterMs: number | null = null,
+): ClientApiError {
   if (typeof payload === 'object' && payload !== null) {
     const { message, errors } = payload as { message?: unknown; errors?: unknown };
     const fieldErrors =
       typeof errors === 'object' && errors !== null ? (errors as Record<string, string>) : {};
     if (typeof message === 'string' && message.trim()) {
-      return new ClientApiError(message, status, fieldErrors);
+      return new ClientApiError(message, status, fieldErrors, retryAfterMs);
     }
   }
-  return new ClientApiError(FALLBACK_ERROR, status);
+  return new ClientApiError(FALLBACK_ERROR, status, {}, retryAfterMs);
 }
 
 async function send(path: string, options: RequestOptions, token: string | null): Promise<Response> {
@@ -119,7 +140,9 @@ export async function clientRequest<T>(path: string, options: RequestOptions = {
   } catch {
     payload = text;
   }
-  if (!response.ok) throw parseError(response.status, payload);
+  if (!response.ok) {
+    throw parseError(response.status, payload, parseRetryAfter(response.headers.get('Retry-After')));
+  }
   return payload as T;
 }
 

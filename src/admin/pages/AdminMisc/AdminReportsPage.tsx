@@ -216,11 +216,6 @@ export default function AdminReportsPage() {
           ]}
         />
       </div>
-
-      <div className="flex items-start gap-3 rounded-2xl bg-surface-container-low p-4 text-on-surface-variant">
-        <Icon name="info" className="text-[20px] text-primary" />
-        <p className="font-body-sm text-body-sm">{t('adminReports.note')}</p>
-      </div>
     </div>
   );
 }
